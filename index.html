@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>스컬킹 온라인</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0d1b24;color:#e8eef2;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+body{background:radial-gradient(ellipse at 50% 20%,#17404f 0%,#0d1b24 70%) fixed}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:980px;margin:0 auto;padding:12px}
+h1{margin:8px 0 2px;font-size:26px;letter-spacing:1px}
+.sub{color:#8aa4b3;font-size:13px;margin-bottom:14px}
+.panel{background:#122a36;border:1px solid #214556;border-radius:14px;padding:14px;margin-bottom:12px}
+input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #2c566a;background:#0b1e28;color:#fff;width:100%}
+.btn{background:#e0a526;color:#201500;border:0;border-radius:10px;padding:10px 16px;font-weight:700}
+.btn.sec{background:#24495a;color:#dbe8ee}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:120px}
+.code{font-size:34px;font-weight:800;letter-spacing:6px;color:#ffd166}
+.plist{list-style:none;padding:0;margin:8px 0}
+.plist li{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:#0b1e28;border-radius:8px;margin-bottom:5px}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:#24495a;margin-left:6px}
+.tag.host{background:#7a5a10}
+.muted{color:#8aa4b3;font-size:13px}
+/* game */
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pills{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin:8px 0}
+.pill{background:#122a36;border:2px solid #214556;border-radius:10px;padding:6px 8px;font-size:12px;position:relative}
+.pill.turn{border-color:#ffd166;box-shadow:0 0 12px #ffd16666}
+.pill.me{background:#18394a}
+.pill .nm{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill .sc{font-size:16px;font-weight:800;color:#ffd166}
+.pill .bw{color:#a9c3d0}
+.pill .ld{position:absolute;right:6px;top:5px;font-size:11px}
+.table{min-height:190px;background:radial-gradient(ellipse at center,#1d6a4a,#0f3d2b);border:3px solid #5b3a1a;border-radius:18px;padding:12px;margin:8px 0;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:flex-start;position:relative}
+.slot{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
+.slot.win .card{box-shadow:0 0 0 3px #ffd166,0 0 18px #ffd166}
+.msg{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:14px;color:#fff;text-shadow:0 1px 3px #000}
+.hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px 0 14px}
+.card{width:62px;height:90px;border-radius:8px;background:#fff;color:#111;border:1px solid #888;display:flex;flex-direction:column;justify-content:space-between;padding:4px 5px;font-weight:800;position:relative;user-select:none;flex:0 0 auto}
+.card .n{font-size:18px;line-height:1}
+.card .n2{font-size:18px;line-height:1;align-self:flex-end;transform:rotate(180deg)}
+.card .ic{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:28px}
+.card.p{background:#dff5dc;border-color:#3b9a3b;color:#1a5c1a}
+.card.c{background:#fff3c2;border-color:#d1a21a;color:#7a5b00}
+.card.m{background:#eadcf7;border-color:#8a55c2;color:#4b2578}
+.card.b{background:#2a2a30;border-color:#000;color:#f2f2f2}
+.card.esc{background:#dbeeff;border-color:#5a9ad0;color:#1d4a73}
+.card.pir{background:#ffd9d6;border-color:#c93a2e;color:#7a1810}
+.card.tig{background:linear-gradient(135deg,#ffd9d6 50%,#dbeeff 50%);border-color:#7a4a7a;color:#4a244a}
+.card.sk{background:#1a1a1a;border-color:#ffd166;color:#ffd166}
+.card.mer{background:#cdf3ee;border-color:#2aa89a;color:#0d5c53}
+.card .lb{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;font-weight:700}
+.card.dis{opacity:.35;filter:grayscale(.6)}
+.card.ok{cursor:pointer;transform:translateY(-4px);box-shadow:0 4px 10px #0008}
+.card.ok:hover{transform:translateY(-10px)}
+.card .as{position:absolute;top:-8px;right:-6px;background:#ffd166;color:#000;font-size:10px;border-radius:99px;padding:1px 5px}
+.bids{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.bids button{width:46px;height:46px;border-radius:10px;border:2px solid #2c566a;background:#0b1e28;color:#fff;font-size:18px;font-weight:700}
+.bids button:hover{border-color:#ffd166}
+.bids button.sel{background:#e0a526;color:#201500;border-color:#e0a526}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{padding:5px 6px;text-align:center;border-bottom:1px solid #214556}
+th{color:#8aa4b3;font-weight:600}
+.pos{color:#7ee787}.neg{color:#ff8b8b}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9}
+.modal>div{background:#122a36;border:1px solid #2c566a;border-radius:14px;padding:18px;max-width:420px;width:90%;text-align:center}
+.log{font-size:12px;color:#a9c3d0;max-height:84px;overflow:auto}
+details summary{cursor:pointer;color:#8aa4b3;font-size:13px;margin:6px 0}
+.hide{display:none}
+@media(max-width:520px){.card{width:54px;height:80px}.card .ic{font-size:24px}.card .n,.card .n2{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>/* Skull King engine (host-authoritative). 70-card deck, 10 rounds, 2-8 players. */
+(function (root) {
+  const SUITS = ['p', 'c', 'm', 'b']; // parrot, chest, map, jolly roger(black, trump)
+  function makeDeck() {
+    const d = [];
+    for (const s of SUITS) for (let n = 1; n <= 14; n++) d.push({ id: s + n, t: 's', suit: s, n });
+    for (let i = 1; i <= 5; i++) d.push({ id: 'esc' + i, t: 'esc' });
+    for (let i = 1; i <= 5; i++) d.push({ id: 'pir' + i, t: 'pir' });
+    d.push({ id: 'tig', t: 'tig' });
+    d.push({ id: 'sk', t: 'sk' });
+    d.push({ id: 'mer1', t: 'mer' });
+    d.push({ id: 'mer2', t: 'mer' });
+    return d;
+  }
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function handSize(round, n) { return Math.min(round, Math.floor(70 / n)); }
+  const ORDER = { p: 0, c: 1, m: 2, b: 3 };
+  function sortHand(h) {
+    const k = (c) => c.t === 's' ? ORDER[c.suit] * 100 + c.n : c.t === 'esc' ? -50 : c.t === 'mer' ? 500 : c.t === 'pir' ? 510 : c.t === 'tig' ? 520 : 530;
+    h.sort((a, b) => k(a) - k(b));
+  }
+  function newGame(players) {
+    const n = players.length;
+    return {
+      players: players.map((p, i) => ({ name: p.name, bot: !!p.bot, seat: i })),
+      n, round: 0, scores: Array(n).fill(0), hist: [], phase: 'lobby',
+      hands: [], bids: [], won: [], bonus: [], trick: [], lastTrick: null,
+      leader: 0, turn: 0, trickWinner: null, roundResults: null,
+    };
+  }
+  function startRound(G) {
+    G.round++;
+    const deck = shuffle(makeDeck());
+    const hs = handSize(G.round, G.n);
+    G.hs = hs;
+    G.hands = [];
+    for (let i = 0; i < G.n; i++) { const h = deck.splice(0, hs); sortHand(h); G.hands.push(h); }
+    G.bids = Array(G.n).fill(null);
+    G.won = Array(G.n).fill(0);
+    G.bonus = Array(G.n).fill(0);
+    G.trick = []; G.lastTrick = null; G.trickWinner = null; G.roundResults = null;
+    G.leader = (G.round - 1) % G.n; G.turn = G.leader;
+    G.phase = 'bid';
+  }
+  function submitBid(G, seat, v) {
+    if (G.phase !== 'bid' || G.bids[seat] !== null) return 'no';
+    v = Math.floor(Number(v));
+    if (!(v >= 0 && v <= G.hs)) return 'range';
+    G.bids[seat] = v;
+    if (G.bids.every((b) => b !== null)) { G.phase = 'play'; G.turn = G.leader; }
+    return 'ok';
+  }
+  function leadSuit(trick) {
+    for (const p of trick) if (p.card.t === 's') return p.card.suit;
+    return null;
+  }
+  function playableIds(G, seat) {
+    if (G.phase !== 'play' || G.turn !== seat) return [];
+    const hand = G.hands[seat];
+    const ls = leadSuit(G.trick);
+    const hasLead = ls && hand.some((c) => c.t === 's' && c.suit === ls);
+    return hand.filter((c) => c.t !== 's' || !hasLead || c.suit === ls).map((c) => c.id);
+  }
+  function effKind(p) { // kind of a played card after tigress choice
+    const c = p.card;
+    if (c.t === 'tig') return p.tig === 'pir' ? 'pir' : 'esc';
+    return c.t;
+  }
+  function trickWinner(trick) {
+    const kinds = trick.map(effKind);
+    const first = (k) => kinds.indexOf(k);
+    const ls = leadSuit(trick);
+    if (kinds.every((k) => k === 'esc')) return 0;
+    if (kinds.includes('sk')) return kinds.includes('mer') ? first('mer') : first('sk');
+    if (kinds.includes('pir')) return first('pir');
+    if (kinds.includes('mer')) return first('mer');
+    let best = -1, bi = 0;
+    trick.forEach((p, i) => {
+      if (p.card.t !== 's') return;
+      const v = (p.card.suit === 'b' ? 100 : p.card.suit === ls ? 0 : -1000) + p.card.n;
+      if (v > best) { best = v; bi = i; }
+    });
+    return bi;
+  }
+  function playCard(G, seat, cardId, tig) {
+    if (G.phase !== 'play' || G.turn !== seat) return 'turn';
+    if (!playableIds(G, seat).includes(cardId)) return 'illegal';
+    const hand = G.hands[seat];
+    const idx = hand.findIndex((c) => c.id === cardId);
+    const card = hand.splice(idx, 1)[0];
+    const entry = { seat, card };
+    if (card.t === 'tig') entry.tig = tig === 'pir' ? 'pir' : 'esc';
+    G.trick.push(entry);
+    if (G.trick.length < G.n) { G.turn = (seat + 1) % G.n; return 'ok'; }
+    // resolve
+    const wi = trickWinner(G.trick);
+    const win = G.trick[wi];
+    let b = 0;
+    const kinds = G.trick.map(effKind);
+    for (const p of G.trick) if (p.card.t === 's' && p.card.n === 14) b += p.card.suit === 'b' ? 20 : 10;
+    const wk = effKind(win);
+    if (wk === 'sk') b += 30 * kinds.filter((k) => k === 'pir').length;
+    if (wk === 'mer' && kinds.includes('sk')) b += 50;
+    G.won[win.seat]++;
+    G.bonus[win.seat] += b;
+    G.trickWinner = win.seat;
+    G.trickBonus = b;
+    G.phase = 'trickEnd';
+    return 'ok';
+  }
+  function finishTrick(G) {
+    if (G.phase !== 'trickEnd') return;
+    G.lastTrick = { cards: G.trick, winner: G.trickWinner, bonus: G.trickBonus };
+    G.trick = [];
+    if (G.hands[0].length === 0) { scoreRound(G); return; }
+    G.leader = G.trickWinner; G.turn = G.trickWinner; G.phase = 'play';
+  }
+  function scoreRound(G) {
+    const res = [];
+    for (let i = 0; i < G.n; i++) {
+      const bid = G.bids[i], won = G.won[i];
+      let d;
+      if (bid === won) d = bid === 0 ? 10 * G.round : 20 * bid + G.bonus[i];
+      else d = bid === 0 ? -10 * G.round : -10 * Math.abs(bid - won);
+      const bonusApplied = bid === won && bid !== 0 ? G.bonus[i] : 0;
+      G.scores[i] += d;
+      res.push({ bid, won, delta: d, bonus: bonusApplied, ok: bid === won });
+    }
+    G.roundResults = res;
+    G.hist.push(res.map((r) => r.delta));
+    G.phase = G.round >= 10 ? 'end' : 'roundEnd';
+  }
+  // ---------- bot ----------
+  function power(c, ls) {
+    if (c.t === 'esc') return 0;
+    if (c.t === 'tig') return 55;
+    if (c.t === 's') return (c.suit === 'b' ? 20 : c.suit === ls ? 0 : -5) + c.n;
+    if (c.t === 'mer') return 40;
+    if (c.t === 'pir') return 60;
+    return 80;
+  }
+  function botBid(G, seat) {
+    let s = 0;
+    for (const c of G.hands[seat]) {
+      if (c.t === 'sk') s += 1; else if (c.t === 'pir') s += 0.75; else if (c.t === 'tig') s += 0.5;
+      else if (c.t === 'mer') s += 0.35;
+      else if (c.t === 's') { if (c.suit === 'b') s += c.n >= 12 ? 0.8 : c.n >= 8 ? 0.4 : 0.15; else s += c.n >= 14 ? 0.55 : c.n >= 12 ? 0.25 : 0; }
+    }
+    s *= Math.max(0.55, 1 - (G.n - 3) * 0.07);
+    let v = Math.round(s + (Math.random() - 0.5) * 0.6);
+    return Math.max(0, Math.min(G.hs, v));
+  }
+  function botPlay(G, seat) {
+    const ids = playableIds(G, seat);
+    const hand = G.hands[seat].filter((c) => ids.includes(c.id));
+    const ls = leadSuit(G.trick);
+    const need = G.bids[seat] - G.won[seat];
+    hand.sort((a, b) => power(a, ls) - power(b, ls));
+    let pick;
+    if (need > 0 && Math.random() < 0.85) pick = hand[hand.length - 1];
+    else { pick = hand[0]; if (need <= 0 && hand[0].t === 'tig') pick = hand[0]; }
+    return { cardId: pick.id, tig: need > 0 ? 'pir' : 'esc' };
+  }
+  function viewFor(G, seat, extra) {
+    const reveal = G.phase !== 'bid';
+    return Object.assign({
+      n: G.n, you: seat, players: G.players, round: G.round, hs: G.hs, phase: G.phase,
+      leader: G.leader, turn: G.turn,
+      trick: G.trick.map((p) => ({ seat: p.seat, card: p.card, tig: p.tig })),
+      lastTrick: G.lastTrick, trickWinner: G.trickWinner, trickBonus: G.trickBonus,
+      bidsIn: G.bids.map((b) => b !== null),
+      bids: reveal ? G.bids : G.bids.map((b, i) => (i === seat ? b : null)),
+      won: G.won, scores: G.scores, hist: G.hist, roundResults: G.roundResults,
+      counts: G.hands.map((h) => h.length),
+      hand: seat >= 0 && G.hands[seat] ? G.hands[seat] : [],
+      playable: seat >= 0 ? playableIds(G, seat) : [],
+    }, extra || {});
+  }
+  const api = { makeDeck, newGame, startRound, submitBid, playCard, finishTrick, playableIds, botBid, botPlay, viewFor, handSize, trickWinner };
+  if (typeof module !== 'undefined') module.exports = api; else root.SK = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+const $app = document.getElementById('app');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SUIT_IC = { p: '🦜', c: '💰', m: '🗺️', b: '☠️' };
+const SUIT_NM = { p: '앵무새', c: '보물상자', m: '보물지도', b: '졸리로저' };
+const SPECIAL = { esc: ['🏳️', '백기'], pir: ['🏴‍☠️', '해적'], tig: ['🐯', '티그리스'], sk: ['💀', '스컬킹'], mer: ['🧜‍♀️', '인어'] };
+const LS_NAME = 'sk_name', LS_ROOM = 'sk_room';
+
+let mode = 'home'; // home | host | client
+let peer = null, myName = localStorage.getItem(LS_NAME) || '';
+let roomCode = '';
+let lobby = []; // host: [{name,bot,conn,seat}]
+let G = null; // host game state
+let view = null; // current view for me
+let lobbyView = null; // client lobby
+let hostConn = null;
+let notice = '';
+let bidSel = null, tigPending = null, showScore = false;
+let trickTimer = null, botTimer = null;
+
+function cardHTML(c, cls, tig) {
+  let inner;
+  if (c.t === 's') {
+    inner = `<span class="n">${c.n}</span><span class="ic">${SUIT_IC[c.suit]}</span><span class="n2">${c.n}</span>`;
+  } else {
+    const [ic, nm] = SPECIAL[c.t];
+    inner = `<span class="n">${ic}</span><span class="ic">${ic}</span><span class="lb">${nm}</span>`;
+  }
+  const as = tig ? `<span class="as">${tig === 'pir' ? '해적' : '백기'}</span>` : '';
+  return `<div class="card ${c.t === 's' ? c.suit : c.t} ${cls || ''}" data-id="${c.id}">${inner}${as}</div>`;
+}
+
+/* ---------------- Home ---------------- */
+function renderHome() {
+  const params = new URLSearchParams(location.search);
+  const room = params.get('room') || '';
+  $app.innerHTML = `
+  <h1>☠️ 스컬킹 온라인</h1>
+  <div class="sub">친구들과 온라인으로 하는 스컬킹 (최대 8명). 방장이 방을 만들고, 나머지는 코드나 링크로 들어옵니다.</div>
+  <div class="panel">
+    <div class="muted" style="margin-bottom:6px">내 이름</div>
+    <input id="name" maxlength="10" placeholder="이름 (10자 이내)" value="${esc(myName)}">
+  </div>
+  <div class="panel">
+    <div class="row">
+      <button class="btn grow" id="mk">방 만들기 (방장)</button>
+    </div>
+    <div class="muted" style="margin:14px 0 6px">또는 방 코드로 입장</div>
+    <div class="row">
+      <input id="code" class="grow" inputmode="numeric" maxlength="4" placeholder="4자리 코드" value="${esc(room)}">
+      <button class="btn sec" id="jn">입장</button>
+    </div>
+    <div class="muted" id="hmsg" style="margin-top:8px">${esc(notice)}</div>
+  </div>
+  <details class="panel"><summary>게임 규칙 요약</summary><div class="muted" style="line-height:1.6">
+  10라운드, 라운드 N은 카드 N장 (8명이면 8장이 최대). 각자 이번 라운드에 딸 트릭 수를 비밀리에 예측하고 동시에 공개합니다.<br>
+  리드한 색 숫자카드가 있으면 반드시 따라 내야 합니다. 특수카드는 언제든 가능. 검정(졸리로저)은 으뜸패.<br>
+  백기 < 숫자 < 인어 < 해적 < 스컬킹 이고, 인어는 스컬킹을 잡습니다. 티그리스는 해적/백기 중 선택.<br>
+  점수: 예측 적중 시 트릭당 +20 (0승 적중은 +10×라운드), 틀리면 차이 1당 -10 (0승 실패는 -10×라운드).<br>
+  보너스(적중 시만): 스컬킹이 해적 잡기 +30/장, 인어가 스컬킹 잡기 +50, 14 획득 +10 (검정 14는 +20).</div></details>`;
+  document.getElementById('mk').onclick = () => { if (!readName()) return; startHost(); };
+  document.getElementById('jn').onclick = () => {
+    if (!readName()) return;
+    const c = document.getElementById('code').value.trim();
+    if (!/^\d{4}$/.test(c)) { setHmsg('4자리 숫자 코드를 입력하세요'); return; }
+    startClient(c);
+  };
+  if (room && myName) setHmsg('코드가 입력되어 있어요. 이름 확인 후 입장을 누르세요.');
+}
+function setHmsg(t) { const e = document.getElementById('hmsg'); if (e) e.textContent = t; }
+function readName() {
+  const v = document.getElementById('name').value.trim();
+  if (!v) { setHmsg('이름을 입력하세요'); return false; }
+  myName = v.slice(0, 10); localStorage.setItem(LS_NAME, myName); return true;
+}
+
+/* ---------------- Host ---------------- */
+function startHost() {
+  setHmsg('방을 만드는 중...');
+  roomCode = String(Math.floor(1000 + Math.random() * 9000));
+  peer = new Peer('skullking-' + roomCode);
+  peer.on('error', (e) => {
+    if (e.type === 'unavailable-id') { startHost(); return; }
+    notice = '연결 오류: ' + e.type; mode = 'home'; renderHome();
+  });
+  peer.on('open', () => {
+    mode = 'host';
+    lobby = [{ name: myName, bot: false, conn: null, host: true }];
+    G = null;
+    broadcast();
+  });
+  peer.on('connection', (conn) => {
+    conn.on('data', (m) => hostRecv(conn, m));
+    conn.on('close', () => hostDrop(conn));
+    conn.on('error', () => hostDrop(conn));
+  });
+}
+function hostRecv(conn, m) {
+  if (!m || !m.type) return;
+  if (m.type === 'join') {
+    const name = String(m.name || '').slice(0, 10) || '손님';
+    if (G) { // rejoin during game
+      const p = lobby.find((x) => !x.bot && !x.conn && x.name === name) || lobby.find((x) => x.bot && x.dropped && x.name === name);
+      if (p) { p.conn = conn; p.bot = false; p.dropped = false; conn.seat = lobby.indexOf(p); G.players[conn.seat].bot = false; conn.send({ type: 'hello', seat: conn.seat }); broadcast(); return; }
+      conn.send({ type: 'err', msg: '이미 게임이 시작된 방입니다 (같은 이름으로만 재접속 가능)' }); return;
+    }
+    if (lobby.length >= 8) { conn.send({ type: 'err', msg: '방이 가득 찼습니다 (8명)' }); return; }
+    let nm = name, k = 2; while (lobby.some((x) => x.name === nm)) nm = name.slice(0, 8) + k++;
+    lobby.push({ name: nm, bot: false, conn });
+    conn.seat = lobby.length - 1;
+    conn.send({ type: 'hello', seat: conn.seat });
+    broadcast(); return;
+  }
+  const seat = lobby.findIndex((p) => p.conn === conn);
+  if (seat < 0 || !G) return;
+  if (m.type === 'bid') { if (SK.submitBid(G, seat, m.v) === 'ok') afterChange(); }
+  else if (m.type === 'play') { if (SK.playCard(G, seat, m.cardId, m.tig) === 'ok') afterChange(); }
+}
+function hostDrop(conn) {
+  const i = lobby.findIndex((p) => p.conn === conn);
+  if (i < 0) return;
+  if (!G) { lobby.splice(i, 1); lobby.forEach((p, k) => { if (p.conn) p.conn.seat = k; }); broadcast(); return; }
+  lobby[i].conn = null; lobby[i].bot = true; lobby[i].dropped = true; G.players[i].bot = true;
+  notice = lobby[i].name + ' 님 연결이 끊겨 봇이 대신합니다 (같은 이름으로 재접속 가능)';
+  afterChange();
+}
+function hostSend(p, msg) { if (p.conn && p.conn.open) p.conn.send(msg); }
+function broadcast() {
+  if (!G) {
+    const lv = { type: 'lobby', code: roomCode, players: lobby.map((p) => ({ name: p.name, bot: p.bot, host: !!p.host })) };
+    lobby.forEach((p, i) => hostSend(p, Object.assign({ seat: i }, lv)));
+    lobbyView = lv; view = null;
+  } else {
+    lobby.forEach((p, i) => { if (p.conn) hostSend(p, { type: 'state', view: SK.viewFor(G, i) }); });
+    view = SK.viewFor(G, 0);
+  }
+  render();
+}
+function hostStart() {
+  if (lobby.length < 2) return;
+  G = SK.newGame(lobby);
+  SK.startRound(G);
+  afterChange();
+}
+function hostAddBot() {
+  if (lobby.length >= 8) return;
+  const names = ['선장 잭', '붉은수염', '앤 보니', '검은수염', '키드', '메리 리드', '바르바로사', '해골이'];
+  const nm = names.find((n) => !lobby.some((p) => p.name === n)) || '봇' + lobby.length;
+  lobby.push({ name: nm, bot: true, conn: null });
+  broadcast();
+}
+function hostKick(i) {
+  const p = lobby[i]; if (!p || p.host || G) return;
+  if (p.conn) { try { p.conn.send({ type: 'err', msg: '방장이 내보냈습니다' }); p.conn.close(); } catch (e) {} }
+  lobby.splice(i, 1); lobby.forEach((q, k) => { if (q.conn) q.conn.seat = k; });
+  broadcast();
+}
+function afterChange() {
+  broadcast();
+  clearTimeout(botTimer);
+  if (!G) return;
+  if (G.phase === 'trickEnd') {
+    clearTimeout(trickTimer);
+    trickTimer = setTimeout(() => { SK.finishTrick(G); afterChange(); }, 2600);
+    return;
+  }
+  if (G.phase === 'bid') {
+    botTimer = setTimeout(() => {
+      let did = false;
+      for (let s = 0; s < G.n; s++) if (lobby[s].bot && G.bids[s] === null) { SK.submitBid(G, s, SK.botBid(G, s)); did = true; }
+      if (did) afterChange();
+    }, 900);
+  } else if (G.phase === 'play' && lobby[G.turn].bot) {
+    botTimer = setTimeout(() => {
+      const a = SK.botPlay(G, G.turn);
+      SK.playCard(G, G.turn, a.cardId, a.tig);
+      afterChange();
+    }, 900);
+  }
+}
+function hostNextRound() { if (G && G.phase === 'roundEnd') { SK.startRound(G); afterChange(); } }
+function hostRestart() {
+  clearTimeout(trickTimer); clearTimeout(botTimer);
+  G = null; lobby = lobby.filter((p) => !p.dropped); lobby.forEach((p, k) => { if (p.conn) p.conn.seat = k; });
+  broadcast();
+}
+
+/* ---------------- Client ---------------- */
+function startClient(code) {
+  setHmsg('접속 중...');
+  roomCode = code;
+  peer = new Peer();
+  let opened = false;
+  const fail = (t) => { notice = t; mode = 'home'; try { peer.destroy(); } catch (e) {} renderHome(); };
+  peer.on('error', (e) => fail(e.type === 'peer-unavailable' ? '해당 코드의 방을 찾을 수 없습니다' : '연결 오류: ' + e.type));
+  peer.on('open', () => {
+    hostConn = peer.connect('skullking-' + code, { reliable: true });
+    const to = setTimeout(() => { if (!opened) fail('방장에게 연결하지 못했습니다 (네트워크 문제일 수 있어요)'); }, 12000);
+    hostConn.on('open', () => { opened = true; clearTimeout(to); mode = 'client'; hostConn.send({ type: 'join', name: myName }); });
+    hostConn.on('data', (m) => {
+      if (m.type === 'lobby') { lobbyView = m; view = null; }
+      else if (m.type === 'state') { view = m.view; lobbyView = null; }
+      else if (m.type === 'err') { fail(m.msg); return; }
+      render();
+    });
+    hostConn.on('close', () => { if (mode === 'client') fail('방장과의 연결이 끊겼습니다'); });
+  });
+}
+function send(m) {
+  if (mode === 'host') hostRecvLocal(m); else if (hostConn && hostConn.open) hostConn.send(m);
+}
+function hostRecvLocal(m) {
+  if (!G) return;
+  if (m.type === 'bid') { if (SK.submitBid(G, 0, m.v) === 'ok') afterChange(); }
+  else if (m.type === 'play') { if (SK.playCard(G, 0, m.cardId, m.tig) === 'ok') afterChange(); }
+}
+
+/* ---------------- Render ---------------- */
+function render() {
+  if (mode === 'home') return renderHome();
+  if (view) return renderGame();
+  renderLobby();
+}
+function renderLobby() {
+  const lv = lobbyView; if (!lv) { $app.innerHTML = '<div class="panel">접속 중...</div>'; return; }
+  const link = location.origin + location.pathname + '?room=' + lv.code;
+  const isHost = mode === 'host';
+  $app.innerHTML = `
+  <h1>☠️ 스컬킹 온라인</h1>
+  <div class="panel">
+    <div class="muted">방 코드</div>
+    <div class="code">${lv.code}</div>
+    <div class="row" style="margin-top:6px"><input class="grow" readonly value="${esc(link)}" id="lnk"><button class="btn sec" id="cp">링크 복사</button></div>
+    <div class="muted" style="margin-top:6px">링크를 친구들에게 보내세요. (현재 ${lv.players.length}/8명)</div>
+  </div>
+  <div class="panel">
+    <ul class="plist">${lv.players.map((p, i) => `<li><span>${esc(p.name)}${p.host ? '<span class="tag host">방장</span>' : ''}${p.bot ? '<span class="tag">봇</span>' : ''}${i === (lv.seat ?? (isHost ? 0 : -1)) ? '<span class="tag">나</span>' : ''}</span>${isHost && !p.host ? `<button class="btn sec" data-kick="${i}" style="padding:4px 10px">내보내기</button>` : ''}</li>`).join('')}</ul>
+    ${isHost ? `<div class="row"><button class="btn sec" id="bot" ${lv.players.length >= 8 ? 'disabled' : ''}>봇 추가</button><button class="btn grow" id="go" ${lv.players.length < 2 ? 'disabled' : ''}>게임 시작 (${lv.players.length}명)</button></div><div class="muted" style="margin-top:8px">최소 2명. 자리가 비면 봇으로 채울 수 있어요.</div>` : '<div class="muted">방장이 시작하길 기다리는 중...</div>'}
+  </div>
+  <div class="muted">${esc(notice)}</div>`;
+  const cp = document.getElementById('cp');
+  cp.onclick = () => { const l = document.getElementById('lnk'); l.select(); (navigator.clipboard ? navigator.clipboard.writeText(l.value) : Promise.reject()).catch(() => document.execCommand('copy')); cp.textContent = '복사됨'; };
+  if (isHost) {
+    document.getElementById('bot').onclick = hostAddBot;
+    document.getElementById('go').onclick = hostStart;
+    $app.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => hostKick(+b.dataset.kick)));
+  }
+}
+
+function statusText(v) {
+  const nm = (i) => esc(v.players[i].name);
+  if (v.phase === 'bid') return v.bidsIn[v.you] ? '다른 사람의 예측을 기다리는 중...' : `이번 라운드에 몇 트릭을 딸지 예측하세요 (0~${v.hs})`;
+  if (v.phase === 'play') return v.turn === v.you ? '당신 차례! 카드를 내세요' : `${nm(v.turn)} 님 차례`;
+  if (v.phase === 'trickEnd') return `${nm(v.trickWinner)} 님이 트릭 승리!` + (v.trickBonus ? ` (보너스 후보 +${v.trickBonus})` : '');
+  return '';
+}
+
+function renderGame() {
+  const v = view;
+  const you = v.you;
+  const isHost = mode === 'host';
+  const pills = v.players.map((p, i) => {
+    const bid = v.phase === 'bid' ? (v.bidsIn[i] ? '예측 완료' : '고민 중') : `예측 ${v.bids[i]} / 승 ${v.won[i]}`;
+    return `<div class="pill ${v.turn === i && (v.phase === 'play' || v.phase === 'bid' && false) ? 'turn' : ''} ${i === you ? 'me' : ''}">
+      ${v.leader === i && v.phase !== 'end' ? '<span class="ld">선</span>' : ''}
+      <div class="nm">${esc(p.name)}${p.bot ? ' 🤖' : ''}</div>
+      <div class="sc">${v.scores[i]}</div><div class="bw">${bid}</div><div class="bw">손패 ${v.counts[i]}</div></div>`;
+  }).join('');
+
+  const showTrick = v.trick.length ? v.trick : (v.lastTrick && v.phase === 'play' ? null : []);
+  let tableCards = '';
+  for (const p of v.trick) {
+    tableCards += `<div class="slot ${v.phase === 'trickEnd' && v.trickWinner === p.seat ? 'win' : ''}">${cardHTML(p.card, '', p.tig)}<span>${esc(v.players[p.seat].name)}</span></div>`;
+  }
+  if (!v.trick.length && v.lastTrick && (v.phase === 'play')) {
+    tableCards = `<div class="muted" style="align-self:center">지난 트릭: ${esc(v.players[v.lastTrick.winner].name)} 님 승리${v.lastTrick.bonus ? ' (보너스 후보 +' + v.lastTrick.bonus + ')' : ''}</div>`;
+  }
+
+  let action = '';
+  if (v.phase === 'bid' && !v.bidsIn[you]) {
+    action = `<div class="panel"><div class="bids">${Array.from({ length: v.hs + 1 }, (_, i) => `<button data-bid="${i}" class="${bidSel === i ? 'sel' : ''}">${i}</button>`).join('')}</div></div>`;
+  } else if (v.phase === 'bid') {
+    action = `<div class="panel muted" style="text-align:center">내 예측: <b style="color:#ffd166">${v.bids[you]}</b> · ${v.bidsIn.filter(Boolean).length}/${v.n} 명 완료</div>`;
+  }
+
+  const hand = v.hand.map((c) => cardHTML(c, v.phase === 'play' ? (v.playable.includes(c.id) ? 'ok' : 'dis') : '')).join('');
+
+  let over = '';
+  if (v.phase === 'roundEnd' || v.phase === 'end') {
+    const rr = v.roundResults;
+    const rows = v.players.map((p, i) => ({ i, name: p.name, s: v.scores[i], r: rr[i] })).sort((a, b) => (v.phase === 'end' ? b.s - a.s : a.i - b.i));
+    over = `<div class="modal"><div style="max-width:560px">
+      <h2 style="margin:0 0 8px">${v.phase === 'end' ? '🏆 게임 종료' : `라운드 ${v.round} 결과`}</h2>
+      <table><tr><th>${v.phase === 'end' ? '순위' : ''}</th><th>이름</th><th>예측</th><th>승</th><th>보너스</th><th>이번</th><th>합계</th></tr>
+      ${rows.map((x, k) => `<tr><td>${v.phase === 'end' ? k + 1 : ''}</td><td>${esc(x.name)}</td><td>${x.r.bid}</td><td>${x.r.won}</td><td>${x.r.bonus || ''}</td><td class="${x.r.delta >= 0 ? 'pos' : 'neg'}">${x.r.delta > 0 ? '+' : ''}${x.r.delta}</td><td><b>${x.s}</b></td></tr>`).join('')}</table>
+      <div style="margin-top:12px" class="row">${v.phase === 'end'
+        ? (isHost ? '<button class="btn grow" id="again">로비로 돌아가기</button>' : '<span class="muted">방장이 새 게임을 시작하길 기다리는 중</span>')
+        : (isHost ? '<button class="btn grow" id="next">다음 라운드</button>' : '<span class="muted">방장이 다음 라운드를 시작하길 기다리는 중</span>')}</div>
+      </div></div>`;
+  }
+
+  let tig = '';
+  if (tigPending) tig = `<div class="modal"><div><h3 style="margin-top:0">티그리스를 어떻게 낼까요?</h3><div class="row" style="justify-content:center"><button class="btn" data-tig="pir">🏴‍☠️ 해적</button><button class="btn sec" data-tig="esc">🏳️ 백기</button></div><div style="margin-top:10px"><button class="btn sec" data-tig="cancel">취소</button></div></div></div>`;
+
+  let scoreBoard = '';
+  if (showScore) {
+    scoreBoard = `<div class="panel"><table><tr><th>R</th>${v.players.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr>
+    ${v.hist.map((h, r) => `<tr><td>${r + 1}</td>${h.map((d) => `<td class="${d >= 0 ? 'pos' : 'neg'}">${d}</td>`).join('')}</tr>`).join('')}
+    <tr><th>합계</th>${v.scores.map((s) => `<th style="color:#ffd166">${s}</th>`).join('')}</tr></table></div>`;
+  }
+
+  $app.innerHTML = `
+  <div class="top"><b>☠️ 라운드 ${v.round}/10 · 카드 ${v.hs}장</b>
+    <span><button class="btn sec" id="sb" style="padding:5px 10px">점수표</button></span></div>
+  <div class="pills">${pills}</div>
+  ${scoreBoard}
+  <div class="table">${tableCards}<div class="msg">${statusText(v)}</div></div>
+  ${action}
+  <div class="hand">${hand}</div>
+  <div class="muted">${esc(notice)}</div>
+  ${over}${tig}`;
+
+  $app.querySelectorAll('[data-bid]').forEach((b) => (b.onclick = () => { bidSel = +b.dataset.bid; send({ type: 'bid', v: bidSel }); bidSel = null; }));
+  $app.querySelectorAll('.card.ok').forEach((el) => (el.onclick = () => {
+    const c = v.hand.find((x) => x.id === el.dataset.id);
+    if (c.t === 'tig') { tigPending = c.id; renderGame(); return; }
+    send({ type: 'play', cardId: c.id });
+  }));
+  $app.querySelectorAll('[data-tig]').forEach((b) => (b.onclick = () => {
+    const id = tigPending; tigPending = null;
+    if (b.dataset.tig !== 'cancel') send({ type: 'play', cardId: id, tig: b.dataset.tig });
+    else renderGame();
+  }));
+  document.getElementById('sb').onclick = () => { showScore = !showScore; renderGame(); };
+  const nx = document.getElementById('next'); if (nx) nx.onclick = hostNextRound;
+  const ag = document.getElementById('again'); if (ag) ag.onclick = hostRestart;
+}
+
+renderHome();
+</script>
+</body>
+</html>
