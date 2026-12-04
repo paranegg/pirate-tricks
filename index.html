@@ -266,7 +266,7 @@ td,th{border-color:#605a51}
     G.bids = Array(G.n).fill(null);
     G.won = Array(G.n).fill(0);
     G.bonus = Array(G.n).fill(0);
-    G.trick = []; G.lastTrick = null; G.trickWinner = null; G.roundResults = null;
+    G.trick = []; G.seenCards = []; G.lastTrick = null; G.trickWinner = null; G.roundResults = null;
     G.leader = (G.round - 1) % G.n; G.turn = G.leader;
     G.phase = 'bid';
   }
@@ -341,6 +341,7 @@ td,th{border-color:#605a51}
   }
   function finishTrick(G) {
     if (G.phase !== 'trickEnd') return;
+    G.seenCards = (G.seenCards ?? G.lastTrick?.cards.map((p) => p.card.id) ?? []).concat(G.trick.map((p) => p.card.id));
     G.lastTrick = { cards: G.trick, winner: G.trickWinner, bonus: G.trickBonus };
     G.trick = [];
     if (G.hands[0].length === 0) { scoreRound(G); return; }
@@ -381,16 +382,67 @@ td,th{border-color:#605a51}
     let v = Math.round(s + (Math.random() - 0.5) * 0.6);
     return Math.max(0, Math.min(G.hs, v));
   }
+  function botOptions(hand, trick, seat) {
+    const ls = leadSuit(trick);
+    const mustFollow = ls && hand.some((card) => card.t === 's' && card.suit === ls);
+    return hand.filter((card) => card.t !== 's' || !mustFollow || card.suit === ls)
+      .flatMap((card) => card.t === 'tig'
+        ? [{ seat, card, tig: 'esc' }, { seat, card, tig: 'pir' }]
+        : [{ seat, card }]);
+  }
   function botPlay(G, seat) {
-    const ids = playableIds(G, seat);
-    const hand = G.hands[seat].filter((c) => ids.includes(c.id));
-    const ls = leadSuit(G.trick);
+    const hand = G.hands[seat];
+    const options = botOptions(hand, G.trick, seat);
+    if (options.length === 1) return { cardId: options[0].card.id };
     const need = G.bids[seat] - G.won[seat];
-    hand.sort((a, b) => power(a, ls) - power(b, ls));
-    let pick;
-    if (need > 0 && Math.random() < 0.85) pick = hand[hand.length - 1];
-    else { pick = hand[0]; if (need <= 0 && hand[0].t === 'tig') pick = hand[0]; }
-    return { cardId: pick.id, tig: need > 0 ? 'pir' : 'esc' };
+    const remainingSeats = G.n - G.trick.length - 1;
+    const seen = new Set(G.seenCards ?? G.lastTrick?.cards.map((p) => p.card.id) ?? []);
+    for (const card of hand) seen.add(card.id);
+    for (const play of G.trick) seen.add(play.card.id);
+    const unseen = makeDeck().filter((card) => !seen.has(card.id));
+    const trials = remainingSeats === 0 ? 1 : 40;
+    const wins = options.map(() => 0);
+
+    for (let trial = 0; trial < trials; trial++) {
+      const deck = remainingSeats ? shuffle(unseen.slice()) : [];
+      const opponents = Array.from({ length: remainingSeats }, (_, i) => ({
+        seat: (seat + i + 1) % G.n,
+        hand: deck.slice(i * hand.length, (i + 1) * hand.length),
+      }));
+      options.forEach((option, index) => {
+        const trick = [...G.trick, option];
+        for (const opponent of opponents) {
+          const choices = botOptions(opponent.hand, trick, opponent.seat);
+          const wantsWin = G.won[opponent.seat] < G.bids[opponent.seat];
+          const winning = choices.filter((play) => {
+            const next = [...trick, play];
+            return trickWinner(next) === trick.length;
+          });
+          const losing = choices.filter((play) => !winning.includes(play));
+          const pool = (wantsWin && winning.length) || !losing.length ? winning : losing;
+          const ls = leadSuit(trick);
+          pool.sort((a, b) => wantsWin
+            ? power(a.card, ls) - power(b.card, ls)
+            : power(b.card, ls) - power(a.card, ls));
+          trick.push(pool[0]);
+        }
+        if (trick[trickWinner(trick)].seat === seat) wins[index]++;
+      });
+    }
+
+    let best = 0;
+    let bestScore = -Infinity;
+    options.forEach((option, index) => {
+      const chance = wins[index] / trials;
+      const strength = power(option.card, option.card.suit);
+      // Save strong cards when chasing wins and save escapes when avoiding wins.
+      const reserve = option.card.t === 'tig' ? 0.5
+        : need > 0 ? strength / 80 : (80 - strength) / 80;
+      const value = need > 0 ? chance : 1 - chance;
+      const score = value - (hand.length > 1 ? reserve * 0.15 : 0);
+      if (score > bestScore) { bestScore = score; best = index; }
+    });
+    return { cardId: options[best].card.id, tig: options[best].tig };
   }
   function viewFor(G, seat, extra) {
     const reveal = G.phase !== 'bid';
