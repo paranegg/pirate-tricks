@@ -488,19 +488,48 @@ function readName() {
 }
 
 /* ---------------- Host ---------------- */
-function startHost() {
+const ACTIVE_ROOM = 'pirate_active_room';
+let retryTimer;
+
+function rememberRoom(state) {
+  try { sessionStorage.setItem(ACTIVE_ROOM, JSON.stringify(state)); } catch {}
+}
+
+function startHost(saved = null) {
   setHmsg('방을 만드는 중...');
-  roomCode = String(Math.floor(1000 + Math.random() * 9000));
+  clearTimeout(retryTimer);
+  roomCode = saved?.code || String(Math.floor(1000 + Math.random() * 9000));
   peer = new Peer('skullking-' + roomCode);
   peer.on('error', (e) => {
-    if (e.type === 'unavailable-id') { startHost(); return; }
+    if (e.type === 'unavailable-id') {
+      peer.destroy();
+      if (!saved) { startHost(); return; }
+      setHmsg('이전 방에 다시 연결하는 중…');
+      retryTimer = setTimeout(() => startHost(saved), 3000);
+      return;
+    }
+    if (mode === 'host') return;
     notice = '연결 오류: ' + e.type; mode = 'home'; renderHome();
   });
   peer.on('open', () => {
     mode = 'host';
-    lobby = [{ name: myName, bot: false, conn: null, host: true }];
-    G = null;
-    broadcast();
+    G = saved?.game || null;
+    lobby = saved?.lobby || [{ name: myName, bot: false, conn: null, host: true }];
+    if (G) {
+      lobby.forEach((p, seat) => {
+        if (seat && (!p.bot || p.dropped)) {
+          p.bot = true;
+          p.dropped = true;
+          G.players[seat].bot = true;
+        }
+      });
+    } else {
+      lobby = lobby.filter((p) => p.host || p.bot);
+    }
+    afterChange();
+  });
+  peer.on('disconnected', () => {
+    if (!peer.destroyed && peer.disconnected) peer.reconnect();
   });
   peer.on('connection', (conn) => {
     conn.on('data', (m) => hostRecv(conn, m));
@@ -514,14 +543,14 @@ function hostRecv(conn, m) {
     const name = String(m.name || '').slice(0, 10) || '손님';
     if (G) { // rejoin during game
       const p = lobby.find((x) => !x.bot && !x.conn && x.name === name) || lobby.find((x) => x.bot && x.dropped && x.name === name);
-      if (p) { p.conn = conn; p.bot = false; p.dropped = false; conn.seat = lobby.indexOf(p); G.players[conn.seat].bot = false; conn.send({ type: 'hello', seat: conn.seat }); broadcast(); return; }
+      if (p) { p.conn = conn; p.bot = false; p.dropped = false; conn.seat = lobby.indexOf(p); G.players[conn.seat].bot = false; conn.send({ type: 'hello', seat: conn.seat, name: lobby[conn.seat].name }); afterChange(); return; }
       conn.send({ type: 'err', msg: '이미 게임이 시작된 방입니다 (같은 이름으로만 재접속 가능)' }); return;
     }
     if (lobby.length >= 8) { conn.send({ type: 'err', msg: '방이 가득 찼습니다 (8명)' }); return; }
     let nm = name, k = 2; while (lobby.some((x) => x.name === nm)) nm = name.slice(0, 8) + k++;
     lobby.push({ name: nm, bot: false, conn });
     conn.seat = lobby.length - 1;
-    conn.send({ type: 'hello', seat: conn.seat });
+    conn.send({ type: 'hello', seat: conn.seat, name: lobby[conn.seat].name });
     broadcast(); return;
   }
   const seat = lobby.findIndex((p) => p.conn === conn);
@@ -539,6 +568,8 @@ function hostDrop(conn) {
 }
 function hostSend(p, msg) { if (p.conn && p.conn.open) p.conn.send(msg); }
 function broadcast() {
+  rememberRoom({ role: 'host', code: roomCode, name: myName, game: G,
+    lobby: lobby.map(({ conn, ...player }) => player) });
   if (!G) {
     const lv = { type: 'lobby', code: roomCode, players: lobby.map((p) => ({ name: p.name, bot: p.bot, host: !!p.host })) };
     lobby.forEach((p, i) => hostSend(p, Object.assign({ seat: i }, lv)));
@@ -599,24 +630,56 @@ function hostRestart() {
 }
 
 /* ---------------- Client ---------------- */
-function startClient(code) {
-  setHmsg('접속 중...');
+function startClient(code, restoring = false, attempt = 0) {
+  clearTimeout(retryTimer);
+  setHmsg(restoring ? '이전 방에 다시 연결하는 중…' : '접속 중...');
   roomCode = code;
-  peer = new Peer();
-  let opened = false;
-  const fail = (t) => { notice = t; mode = 'home'; try { peer.destroy(); } catch (e) {} renderHome(); };
-  peer.on('error', (e) => fail(e.type === 'peer-unavailable' ? '해당 코드의 방을 찾을 수 없습니다' : '연결 오류: ' + e.type));
-  peer.on('open', () => {
-    hostConn = peer.connect('skullking-' + code, { reliable: true });
-    const to = setTimeout(() => { if (!opened) fail('방장에게 연결하지 못했습니다 (네트워크 문제일 수 있어요)'); }, 12000);
-    hostConn.on('open', () => { opened = true; clearTimeout(to); mode = 'client'; hostConn.send({ type: 'join', name: myName }); });
-    hostConn.on('data', (m) => {
+  const current = new Peer();
+  peer = current;
+  let stopped = false;
+  const fail = (message, retry = true) => {
+    if (stopped || peer !== current) return;
+    stopped = true;
+    clearTimeout(timeout);
+    current.destroy();
+    hostConn = null;
+    if (retry && (restoring || mode === 'client') && attempt < 6) {
+      notice = '방장에게 다시 연결하는 중…';
+      if (mode === 'client') render(); else setHmsg(notice);
+      retryTimer = setTimeout(() => startClient(code, true, attempt + 1), Math.min(1500 * (attempt + 1), 7000));
+      return;
+    }
+    rememberRoom(null);
+    view = null;
+    lobbyView = null;
+    notice = message;
+    mode = 'home';
+    renderHome();
+  };
+  const timeout = setTimeout(() => fail('방장에게 연결하지 못했습니다. 방 코드로 다시 입장해 주세요.'), 12000);
+  current.on('error', (e) => fail(e.type === 'peer-unavailable' ? '해당 코드의 방을 찾을 수 없습니다' : '연결 오류: ' + e.type));
+  current.on('open', () => {
+    const conn = current.connect('skullking-' + code, { reliable: true });
+    hostConn = conn;
+    conn.on('open', () => conn.send({ type: 'join', name: myName }));
+    conn.on('data', (m) => {
+      if (stopped) return;
+      if (m.type === 'err') { fail(m.msg, restoring && m.msg.startsWith('이미 게임이')); return; }
+      if (m.type === 'hello') {
+        myName = m.name || myName;
+        rememberRoom({ role: 'client', code, name: myName });
+        return;
+      }
       if (m.type === 'lobby') { lobbyView = m; view = null; }
       else if (m.type === 'state') { view = m.view; lobbyView = null; }
-      else if (m.type === 'err') { fail(m.msg); return; }
+      else return;
+      clearTimeout(timeout);
+      mode = 'client';
+      notice = '';
       render();
     });
-    hostConn.on('close', () => { if (mode === 'client') fail('방장과의 연결이 끊겼습니다'); });
+    conn.on('close', () => fail('방장과의 연결이 끊겼습니다'));
+    conn.on('error', () => fail('방장과의 연결이 끊겼습니다'));
   });
 }
 function send(m) {
@@ -780,6 +843,14 @@ function renderGame() {
 }
 
 renderHome();
+let savedRoom;
+try { savedRoom = JSON.parse(sessionStorage.getItem(ACTIVE_ROOM)); } catch {}
+const invitedRoom = new URLSearchParams(location.search).get('room');
+if (savedRoom?.code && (!invitedRoom || invitedRoom === savedRoom.code)) {
+  myName = savedRoom.name;
+  if (savedRoom.role === 'host') startHost(savedRoom);
+  else startClient(savedRoom.code, true);
+}
 </script>
 </body>
 </html>
