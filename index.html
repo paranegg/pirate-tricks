@@ -183,6 +183,26 @@ td,th{border-color:#605a51}
 .bid-controls p{margin:0;font-size:14px;color:#f4eee4}
 .game-deck .bids{margin-bottom:0}
 .game-deck.bidding .hand-dock{padding-top:0}
+
+/* Keep the hand and bid controls in the visible landscape play area. */
+@media (orientation:landscape) and (min-width:700px) and (max-height:1050px){
+  .wrap:has(.game-deck){padding:10px clamp(12px,2vw,24px)}
+  .game-deck{padding:10px}
+  .game-deck.bidding .game-layout{grid-template-columns:minmax(0,1fr)}
+  .game-deck.bidding .pills{display:none}
+  .game-deck.bidding .table{
+    min-height:0;
+    padding:clamp(10px,3dvh,30px) clamp(16px,6vw,80px);
+    row-gap:clamp(8px,2dvh,24px);
+  }
+  .game-deck.bidding .slot{min-height:0}
+  .game-deck.bidding .card-space{width:clamp(40px,8dvh,63px)}
+  .game-deck.bidding .hand{padding-block:7px}
+  .game-deck.bidding .hand .card{width:clamp(55px,11dvh,87px)}
+  .game-deck.bidding .bid-controls{padding-bottom:0}
+  .game-deck.bidding .bids{margin-top:6px}
+  .game-deck.bidding .bids button{width:44px;height:44px}
+}
 </style>
 </head>
 <body>
