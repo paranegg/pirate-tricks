@@ -204,6 +204,17 @@ td,th{border-color:#605a51}
   .game-deck.bidding .bids{margin-top:6px}
   .game-deck.bidding .bids button{width:44px;height:44px}
 }
+
+.round-result{max-height:calc(100dvh - 24px);overflow:auto}
+.round-recap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;margin:12px 0;padding:10px 0;border-block:1px solid #605a51}
+.round-recap strong{display:block;font-size:18px}
+.round-recap p{margin:4px 0 0;font-size:13px;color:#c3bcb0}
+.round-recap .round-delta{font-size:clamp(25px,6vw,36px);font-weight:800;font-variant-numeric:tabular-nums}
+.round-result td:first-child:empty,.round-result th:first-child:empty{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .round-recap.reveal .round-delta{animation:round-delta-in 300ms 130ms ease-out both}
+  @keyframes round-delta-in{from{transform:translateY(5px);opacity:0}to{transform:none;opacity:1}}
+}
 </style>
 </head>
 <body>
@@ -791,6 +802,8 @@ function animateTrick(v, previous, handPositions) {
       !previous || previous.round !== v.round) return;
 
   const tableCards = Array.from($app.querySelectorAll('.table .slot .card'));
+  const playedById = new Map(v.trick.map((play) => [play.card.id, play]));
+  const specialGlow = { pir: '#f3af64', mer: '#f398d9', sk: '#ffe3a4' };
   for (const card of tableCards) {
     if (previous.ids.includes(card.dataset.id) || typeof card.animate !== 'function') continue;
     const start = handPositions.get(card.dataset.id);
@@ -802,6 +815,13 @@ function animateTrick(v, previous, handPositions) {
       { transform: `translate(${dx}px,${dy}px) scale(${scale})`, opacity: start ? 1 : .25 },
       { transform: 'none', opacity: 1 }
     ], { duration: 280, easing: 'cubic-bezier(.2,.75,.25,1)' });
+    const play = playedById.get(card.dataset.id);
+    const glow = specialGlow[play.card.t === 'tig' ? play.tig : play.card.t];
+    if (glow) card.animate([
+      { filter: 'brightness(1)', outline: '0 solid transparent', outlineOffset: '0px' },
+      { filter: 'brightness(1.13)', outline: `2px solid ${glow}`, outlineOffset: '3px', offset: .42 },
+      { filter: 'brightness(1)', outline: '0 solid transparent', outlineOffset: '5px' }
+    ], { delay: 170, duration: 490, easing: 'ease-out' });
   }
 
   if (v.phase !== 'trickEnd' || previous.phase === 'trickEnd') return;
@@ -865,9 +885,16 @@ function renderGame() {
   let over = '';
   if (v.phase === 'roundEnd' || v.phase === 'end') {
     const rr = v.roundResults;
+    const mine = rr[you];
+    const hit = mine.bid === mine.won;
+    const reveal = previousTrick?.round === v.round && previousTrick.phase !== v.phase;
     const rows = v.players.map((p, i) => ({ i, name: p.name, s: v.scores[i], r: rr[i] })).sort((a, b) => (v.phase === 'end' ? b.s - a.s : a.i - b.i));
-    over = `<div class="modal"><div style="max-width:560px">
+    over = `<div class="modal"><div class="round-result" style="max-width:560px">
       <h2 style="margin:0 0 8px">${v.phase === 'end' ? '🏆 게임 종료' : `라운드 ${v.round} 결과`}</h2>
+      <div class="round-recap ${reveal ? 'reveal' : ''}">
+        <div><strong>${hit ? '예측 적중' : '예측 빗나감'}</strong><p>예측 ${mine.bid} · 획득 ${mine.won} · 누적 ${v.scores[you]}점</p></div>
+        <span class="round-delta ${mine.delta >= 0 ? 'pos' : 'neg'}">${mine.delta > 0 ? '+' : ''}${mine.delta}점</span>
+      </div>
       <table><tr><th>${v.phase === 'end' ? '순위' : ''}</th><th>이름</th><th>예측</th><th>승</th><th>보너스</th><th>이번</th><th>합계</th></tr>
       ${rows.map((x, k) => `<tr><td>${v.phase === 'end' ? k + 1 : ''}</td><td>${esc(x.name)}</td><td>${x.r.bid}</td><td>${x.r.won}</td><td>${x.r.bonus || ''}</td><td class="${x.r.delta >= 0 ? 'pos' : 'neg'}">${x.r.delta > 0 ? '+' : ''}${x.r.delta}</td><td><b>${x.s}</b></td></tr>`).join('')}</table>
       <div style="margin-top:12px" class="row">${v.phase === 'end'
