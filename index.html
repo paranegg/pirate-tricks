@@ -331,6 +331,45 @@ body:has(.title-screen){background:#050f22}
   @keyframes ts-wave{to{background-position-x:420px}}
   @keyframes ts-glow{0%,100%{box-shadow:0 0 60px 18px #f3d98f40}50%{box-shadow:0 0 80px 26px #f3d98f66}}
 }
+
+/* ===== Ring seating, lobby styling ===== */
+.table.ring{
+  display:block!important;position:relative;padding:0!important;min-height:0!important;margin:0;
+  --th:clamp(300px,calc(100dvh - 350px),620px);
+  height:var(--th);width:min(100%,calc(var(--th) * 1.9));margin-inline:auto;
+  --tc:min(clamp(60px,15vw,104px),15dvh);
+}
+.table.ring[data-n="5"],.table.ring[data-n="6"]{--tc:min(clamp(50px,11vw,88px),12.5dvh)}
+.table.ring[data-n="7"],.table.ring[data-n="8"]{--tc:min(clamp(40px,8.4vw,76px),10.5dvh)}
+.table.ring::before{border-radius:50%}
+.table.ring .slot{position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:34%;min-height:0;height:auto;gap:3px}
+.table.ring .slot .card,.table.ring .slot .card-space{width:var(--tc);height:auto;aspect-ratio:5/7}
+.table.ring .slot>span:not(.chip):not(.card-space){max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.table.ring .slot .chip{overflow:visible;max-width:none;white-space:nowrap;font-size:11px}
+.table.ring .msg{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(44%,260px);padding:0;font-size:14px;line-height:1.35}
+.table.ring[data-n="7"] .slot .card .n,.table.ring[data-n="8"] .slot .card .n{font-size:11px;padding:1px 3px}
+.table.ring[data-n="7"] .slot .card .ic,.table.ring[data-n="8"] .slot .card .ic{font-size:18px}
+.table.ring[data-n="7"] .slot .chip,.table.ring[data-n="8"] .slot .chip{font-size:10px;padding:1px 6px}
+.table.ring[data-n="7"] .slot small,.table.ring[data-n="8"] .slot small{display:none}
+.table.ring[data-n="7"] .slot,.table.ring[data-n="8"] .slot{font-size:11px}
+.lobby .ts-inner.lobby-inner{width:min(100%,520px);padding-top:24px}
+.ts-title-sm{font-size:clamp(34px,9vw,46px)}
+.lobby .panel{background:#07162acc;border:1px solid #f0e2c933;box-shadow:0 10px 30px #0007;backdrop-filter:blur(6px);text-align:left}
+.lobby .plist{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin:0 0 10px}
+.lobby .plist li{margin:0;background:#0b1e33;border:1px solid #2c4a66}
+.lobby .row:has(#go){position:sticky;bottom:10px;z-index:3}
+.lobby #go{background:linear-gradient(#ffd877,#e0a526 60%,#bf7f14);color:#2a1800;font-weight:900;min-height:50px;box-shadow:0 4px 0 #7a4c0b}
+.lobby #go:disabled{box-shadow:none}
+.lobby .code{text-align:center}
+@media(min-width:1050px){
+  .game-layout{align-items:start}
+  .game-layout .pills{max-height:var(--th,420px);overflow:auto;align-self:start}
+  .game-layout .pill,.game-layout .pill.me{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 26px 7px 6px}
+  .game-layout .pill .bw{display:none}
+  .game-layout .pill .nm{flex:1;min-width:0}
+}
+.lobby .ts-inner{padding-bottom:110px}
+.lobby .ts-title,.lobby .ts-menu{animation:none!important}
 </style>
 </head>
 <body>
@@ -936,7 +975,15 @@ function hostRecvLocal(m) {
 
 /* ---------------- Render ---------------- */
 let lastPaintedTrick = null;
-document.addEventListener('visibilitychange', () => { lastPaintedTrick = null; });
+document.addEventListener('visibilitychange', () => { lastPaintedTrick = null; if (!document.hidden && mode !== 'home') keepAwake(); });
+let wakeLock = null;
+async function keepAwake() {
+  try {
+    if (!navigator.wakeLock || document.hidden || wakeLock) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch { wakeLock = null; }
+}
 
 function render() {
   if (!view || mode === 'home') lastPaintedTrick = null;
@@ -948,8 +995,10 @@ function renderLobby() {
   const lv = lobbyView; if (!lv) { $app.innerHTML = '<div class="panel">접속 중...</div>'; return; }
   const link = location.origin + location.pathname + '?room=' + lv.code;
   const isHost = mode === 'host';
+  keepAwake();
   $app.innerHTML = `
-  <h1>해적 트릭 게임</h1>
+  <div class="title-screen lobby"><div class="ts-inner lobby-inner">
+  <h1 class="ts-title ts-title-sm"><small>PIRATE TRICKS</small>해적 트릭</h1>
   <div class="panel">
     <div class="muted">방 코드</div>
     <div class="code">${lv.code}</div>
@@ -960,7 +1009,8 @@ function renderLobby() {
     <ul class="plist">${lv.players.map((p, i) => `<li><span>${esc(p.name)}${p.host ? '<span class="tag host">방장</span>' : ''}${p.bot ? '<span class="tag">봇</span>' : ''}${i === (lv.seat ?? (isHost ? 0 : -1)) ? '<span class="tag">나</span>' : ''}</span>${isHost && !p.host ? `<button class="btn sec" data-kick="${i}" style="padding:4px 10px">내보내기</button>` : ''}</li>`).join('')}</ul>
     ${isHost ? `<div class="row bot-settings"><label for="bot-level">봇 난이도</label><select id="bot-level">${['입문','쉬움','보통','어려움','전문가'].map((name, i) => `<option value="${i+1}" ${botLevel === i+1 ? 'selected' : ''}>${i+1} · ${name}</option>`).join('')}</select></div><div class="row"><button class="btn sec" id="bot" ${lv.players.length >= 8 ? 'disabled' : ''}>봇 추가</button><button class="btn grow" id="go" ${lv.players.length < 2 ? 'disabled' : ''}>게임 시작 (${lv.players.length}명)</button></div><div class="muted" style="margin-top:8px">최소 2명. 자리가 비면 봇으로 채울 수 있어요.</div>` : '<div class="muted">방장이 시작하길 기다리는 중...</div>'}
   </div>
-  <div class="muted">${esc(notice)}</div>`;
+  <div class="ts-msg">${esc(notice)}</div>
+  </div><div class="ts-waves" aria-hidden="true"><i></i><i></i></div></div>`;
   const cp = document.getElementById('cp');
   cp.onclick = () => { const l = document.getElementById('lnk'); l.select(); (navigator.clipboard ? navigator.clipboard.writeText(l.value) : Promise.reject()).catch(() => document.execCommand('copy')); cp.textContent = '복사됨'; };
   if (isHost) {
@@ -1176,6 +1226,7 @@ function animateTrick(v, previous, handPositions) {
 
 function renderGame() {
   const v = view;
+  keepAwake();
   const previousTrick = lastPaintedTrick;
   const handPositions = new Map();
   if (previousTrick?.round === v.round) {
@@ -1203,7 +1254,9 @@ function renderGame() {
     const tilt = laid ? ([...String(laid.card.id)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 9) - 4 : 0;
     const showBid = v.phase !== 'bid' && v.bids[seat] != null;
     const chip = showBid ? `<span class="chip ${v.won[seat] === v.bids[seat] ? 'hit' : v.won[seat] > v.bids[seat] ? 'over' : ''}">예측 ${v.bids[seat]} · 승 ${v.won[seat]}</span>` : '';
-    return `<div class="slot ${leading ? 'win' : ''} ${active ? 'active' : ''}" style="--tilt:${tilt}deg">
+    const k = (seat - you + v.n) % v.n, th = 2 * Math.PI * k / v.n;
+    const sx = (50 - 38 * Math.sin(th)).toFixed(1), sy = (50 + 32 * Math.cos(th)).toFixed(1);
+    return `<div class="slot ${leading ? 'win' : ''} ${active ? 'active' : ''}" style="--tilt:${tilt}deg;left:${sx}%;top:${sy}%">
       ${laid ? cardHTML(laid.card, '', laid.tig) : '<span class="card-space" aria-hidden="true"></span>'}
       <span>${seat === you ? '나' : esc(player.name)}</span>
       ${chip}
@@ -1259,7 +1312,7 @@ function renderGame() {
   <p class="muted rotation-note">가로로 돌리면 테이블이 더 넓게 보여요.</p>
   <div class="game-deck ${v.phase === 'bid' ? 'bidding' : ''}">
   <div class="game-layout">
-    <div class="table ${v.n <= 4 ? 'compact' : ''}">${tableCards}${v.phase === 'bid' ? '' : `<div class="msg" role="status">${statusText(v)}</div>`}</div>
+    <div class="table ring" data-n="${v.n}">${tableCards}${v.phase === 'bid' ? '' : `<div class="msg" role="status">${statusText(v)}</div>`}</div>
     <div class="pills">${pills}</div>
   </div>
   <div class="hand-dock"><div class="hand">${hand}</div>${v.phase === 'bid' ? '' : `<button class="btn" id="play-card" ${selectedCard ? "" : "disabled"}>내기</button>`}</div>
