@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>스컬킹 온라인</title>
+<title>해적 트릭 게임 온라인</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0d1b24;color:#e8eef2;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
@@ -302,8 +302,8 @@ function renderHome() {
   const params = new URLSearchParams(location.search);
   const room = params.get('room') || '';
   $app.innerHTML = `
-  <h1>☠️ 스컬킹 온라인</h1>
-  <div class="sub">친구들과 온라인으로 하는 스컬킹 (최대 8명). 방장이 방을 만들고, 나머지는 코드나 링크로 들어옵니다.</div>
+  <h1>☠️ 해적 트릭 게임 온라인</h1>
+  <div class="sub">친구들과 온라인으로 하는 해적 테마 트릭테이킹 카드게임 (최대 8명). 방장이 방을 만들고, 나머지는 코드나 링크로 들어옵니다.</div>
   <div class="panel">
     <div class="muted" style="margin-bottom:6px">내 이름</div>
     <input id="name" maxlength="10" placeholder="이름 (10자 이내)" value="${esc(myName)}">
@@ -324,7 +324,7 @@ function renderHome() {
   리드한 색 숫자카드가 있으면 반드시 따라 내야 합니다. 특수카드는 언제든 가능. 검정(졸리로저)은 으뜸패.<br>
   백기 < 숫자 < 인어 < 해적 < 스컬킹 이고, 인어는 스컬킹을 잡습니다. 티그리스는 해적/백기 중 선택.<br>
   점수: 예측 적중 시 트릭당 +20 (0승 적중은 +10×라운드), 틀리면 차이 1당 -10 (0승 실패는 -10×라운드).<br>
-  보너스(적중 시만): 스컬킹이 해적 잡기 +30/장, 인어가 스컬킹 잡기 +50, 14 획득 +10 (검정 14는 +20).</div></details>`;
+  보너스(적중 시만): 스컬킹이 해적 잡기 +30/장, 인어가 스컬킹 잡기 +50, 14 획득 +10 (검정 14는 +20).</div></details><div class="muted" style="margin-top:14px;font-size:11px;line-height:1.5">비공식 비영리 팬 프로젝트입니다. 친구들과 노는 용도로만 만든 것이며, 상업 카드게임 Skull King(Grandpa Beck's Games)과 제휴·후원 관계가 없습니다. 카드 그림과 코드는 직접 만들었고, 원작의 그림이나 설명서는 사용하지 않았습니다.</div>`;
   document.getElementById('mk').onclick = () => { if (!readName()) return; startHost(); };
   document.getElementById('jn').onclick = () => {
     if (!readName()) return;
@@ -493,7 +493,7 @@ function renderLobby() {
   const link = location.origin + location.pathname + '?room=' + lv.code;
   const isHost = mode === 'host';
   $app.innerHTML = `
-  <h1>☠️ 스컬킹 온라인</h1>
+  <h1>☠️ 해적 트릭 게임 온라인</h1>
   <div class="panel">
     <div class="muted">방 코드</div>
     <div class="code">${lv.code}</div>
