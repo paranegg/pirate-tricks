@@ -269,6 +269,68 @@ td,th{border-color:#605a51}
 .slot .chip.hit{border-color:#7ee787;color:#c9f5cf}
 .slot .chip.over{border-color:#ff8b8b;color:#ffd1d1}
 @media(prefers-reduced-motion:reduce){.hand .card{transition:none}}
+
+/* ===== Title screen (game-loading style) ===== */
+body:has(.title-screen){background:#050f22}
+.wrap:has(.title-screen){max-width:none;padding:0}
+.title-screen{
+  position:relative;min-height:100vh;min-height:100dvh;overflow:hidden;display:grid;place-items:center;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%,#fff9 50%,transparent 51%),
+    radial-gradient(1.5px 1.5px at 78% 12%,#fff8 50%,transparent 51%),
+    radial-gradient(1px 1px at 34% 32%,#fff7 50%,transparent 51%),
+    radial-gradient(1px 1px at 88% 36%,#fff6 50%,transparent 51%),
+    radial-gradient(1px 1px at 55% 8%,#fff7 50%,transparent 51%),
+    linear-gradient(#050f22 0%,#0a2442 52%,#12425f 100%);
+}
+.ts-moon{position:absolute;top:7%;right:12%;width:clamp(48px,9vw,88px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#fff6d6,#f3d98f 70%);box-shadow:0 0 60px 18px #f3d98f40}
+.ts-inner{position:relative;z-index:2;width:min(100%,440px);padding:28px 18px 130px;text-align:center}
+.ts-fan{position:relative;height:clamp(150px,40vw,210px);margin:0 auto 22px}
+.ts-card{position:absolute;left:50%;bottom:0;width:clamp(78px,23vw,118px);margin-left:calc(clamp(78px,23vw,118px) / -2);
+  transform-origin:50% 135%;transform:rotate(var(--r));z-index:var(--z)}
+.ts-card .card{width:100%;box-shadow:0 8px 18px #0008;pointer-events:none}
+.ts-title{margin:6px 0 4px;font-size:clamp(40px,12vw,62px);line-height:1.05;font-weight:900;letter-spacing:2px;
+  background:linear-gradient(#fff3c8,#f0b84a 60%,#c4801f);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #3a2208) drop-shadow(0 8px 14px #000a)}
+.ts-title small{display:block;font-size:12px;letter-spacing:6px;font-weight:700;color:#cfd9e6;
+  -webkit-text-fill-color:#cfd9e6;margin-bottom:4px;filter:none}
+.ts-tag{margin:0 0 18px;font-size:13px;color:#b9cbdb}
+.ts-menu{display:grid;gap:10px;text-align:left;padding:16px;border-radius:16px;
+  background:#07162acc;border:1px solid #f0e2c933;box-shadow:0 10px 30px #0007;backdrop-filter:blur(6px)}
+.ts-label{font-size:12px;color:#c3d3e0;margin-bottom:-4px}
+.ts-menu input{background:#0b1e33;border-color:#3b5a78}
+.ts-primary{min-height:54px;font-size:18px;font-weight:900;letter-spacing:1px;border-radius:12px;
+  background:linear-gradient(#ffd877,#e0a526 60%,#bf7f14);color:#2a1800;box-shadow:0 4px 0 #7a4c0b,0 8px 16px #0006}
+.ts-primary:active{transform:translateY(2px);box-shadow:0 2px 0 #7a4c0b}
+.ts-primary small{font-weight:700;opacity:.7}
+.ts-menu .btn.sec{background:#1d3a57;color:#e8f0f7;border:1px solid #3b5a78}
+.ts-or{display:flex;align-items:center;gap:10px;color:#8fa6ba;font-size:12px;margin:2px 0}
+.ts-or::before,.ts-or::after{content:"";flex:1;height:1px;background:#3b5a7866}
+.ts-msg{min-height:1.2em;font-size:13px;color:#ffd98a}
+.ts-rules{margin-top:12px;text-align:left}
+.ts-rules summary{text-align:center;color:#9fb6c9}
+.ts-rules>div{padding:10px 12px;background:#07162a99;border-radius:12px}
+.ts-waves i{position:absolute;left:0;right:0;bottom:0;height:110px;z-index:1;pointer-events:none;
+  background-repeat:repeat-x;background-size:420px 110px}
+.ts-waves i:first-child{opacity:.55;height:120px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 110'><path d='M0 50 Q105 10 210 50 T420 50 V110 H0Z' fill='%231b5a7e'/></svg>")}
+.ts-waves i:last-child{
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 110'><path d='M0 60 Q105 25 210 60 T420 60 V110 H0Z' fill='%230b2c4a'/></svg>")}
+@media(prefers-reduced-motion:no-preference){
+  .ts-moon{animation:ts-glow 6s ease-in-out infinite}
+  .ts-card{animation:ts-deal .7s var(--d) cubic-bezier(.2,.8,.3,1) both}
+  .ts-card .card{animation:ts-bob 4.5s calc(var(--d) + .9s) ease-in-out infinite}
+  .ts-title,.ts-tag{animation:ts-rise .7s .55s ease-out both}
+  .ts-menu,.ts-rules{animation:ts-rise .7s .85s ease-out both}
+  .ts-waves i:first-child{animation:ts-wave 16s linear infinite reverse}
+  .ts-waves i:last-child{animation:ts-wave 10s linear infinite}
+  @keyframes ts-deal{from{transform:translateY(90px) rotate(0) scale(.6);opacity:0}to{transform:rotate(var(--r));opacity:1}}
+  @keyframes ts-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  @keyframes ts-rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+  @keyframes ts-wave{to{background-position-x:420px}}
+  @keyframes ts-glow{0%,100%{box-shadow:0 0 60px 18px #f3d98f40}50%{box-shadow:0 0 80px 26px #f3d98f66}}
+}
 </style>
 </head>
 <body>
@@ -602,29 +664,33 @@ function renderHome() {
   const params = new URLSearchParams(location.search);
   const room = params.get('room') || '';
   $app.innerHTML = `
-  <h1>해적 트릭 게임</h1>
-  <div class="sub">친구들과 온라인으로 하는 해적 테마 트릭테이킹 카드게임 (최대 8명). 방장이 방을 만들고, 나머지는 코드나 링크로 들어옵니다.</div>
-  <div class="panel">
-    <div class="muted" style="margin-bottom:6px">내 이름</div>
-    <input id="name" maxlength="10" placeholder="이름 (10자 이내)" value="${esc(myName)}">
-  </div>
-  <div class="panel">
-    <div class="row">
-      <button class="btn grow" id="mk">방 만들기 (방장)</button>
-    </div>
-    <div class="muted" style="margin:14px 0 6px">또는 방 코드로 입장</div>
-    <div class="row">
-      <input id="code" class="grow" inputmode="numeric" maxlength="8" placeholder="8자리 코드" value="${esc(room)}">
-      <button class="btn sec" id="jn">입장</button>
-    </div>
-    <div class="muted" id="hmsg" style="margin-top:8px">${esc(notice)}</div>
-  </div>
-  <details class="panel"><summary>게임 규칙 요약</summary><div class="muted" style="line-height:1.6">
+  <div class="title-screen">
+    <div class="ts-sky" aria-hidden="true"><span class="ts-moon"></span></div>
+    <div class="ts-inner">
+      <div class="ts-fan" aria-hidden="true">${[{ t: 's', suit: 'p', n: 7, id: 'ts1' }, { t: 'mer', id: 'ts2' }, { t: 'sk', id: 'ts3' }, { t: 'pir', id: 'ts4' }, { t: 'tig', id: 'ts5' }]
+        .map((c, i) => `<span class="ts-card" style="--r:${(i - 2) * 13}deg;--d:${i * 110}ms;--z:${5 - Math.abs(i - 2)}">${cardHTML(c, '')}</span>`).join('')}</div>
+      <h1 class="ts-title"><small>PIRATE TRICKS</small>해적 트릭</h1>
+      <p class="ts-tag">친구들과 함께하는 해적 카드 대결 · 최대 8명</p>
+      <div class="ts-menu">
+        <label class="ts-label" for="name">선장 이름</label>
+        <input id="name" maxlength="10" placeholder="이름 (10자 이내)" value="${esc(myName)}" autocomplete="nickname">
+        <button class="btn ts-primary" id="mk">⚓ 새 게임 시작 <small>(방장)</small></button>
+        <div class="ts-or"><span>또는 코드로 합류</span></div>
+        <div class="row">
+          <input id="code" class="grow" inputmode="numeric" maxlength="8" placeholder="8자리 코드" value="${esc(room)}">
+          <button class="btn sec" id="jn">입장</button>
+        </div>
+        <div class="ts-msg" id="hmsg" role="status">${esc(notice)}</div>
+      </div>
+      <details class="ts-rules"><summary>게임 규칙 요약</summary><div class="muted" style="line-height:1.6">
   10라운드, 라운드 N은 카드 N장 (8명이면 8장이 최대). 각자 이번 라운드에 딸 트릭 수를 비밀리에 예측하고 동시에 공개합니다.<br>
   리드한 색 숫자카드가 있으면 반드시 따라 내야 합니다. 특수카드는 언제든 가능. 보라색 초승달은 으뜸패.<br>
   백기 < 숫자 < 머메이드 < 해적 < 해적왕 이고, 머메이드는 해적왕을 잡습니다. 호랑이는 해적/백기 중 선택.<br>
   점수: 예측 적중 시 트릭당 +20 (0승 적중은 +10×라운드), 틀리면 차이 1당 -10 (0승 실패는 -10×라운드).<br>
-  보너스(적중 시만): 해적왕이 해적 잡기 +30/장, 머메이드가 해적왕 잡기 +50, 14 획득 +10 (초승달 14는 +20).</div></details>`;
+  보너스(적중 시만): 해적왕이 해적 잡기 +30/장, 머메이드가 해적왕 잡기 +50, 14 획득 +10 (초승달 14는 +20).</div></details>
+    </div>
+    <div class="ts-waves" aria-hidden="true"><i></i><i></i></div>
+  </div>`;
   document.getElementById('mk').onclick = () => { if (!readName()) return; startHost(); };
   document.getElementById('jn').onclick = () => {
     if (!readName()) return;
