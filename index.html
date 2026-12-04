@@ -221,6 +221,54 @@ td,th{border-color:#605a51}
 }
 .bot-settings{margin:8px 0 12px}
 .bot-settings select{font:inherit;color:inherit;background:#2c2925;border:1px solid #685f50;border-radius:8px;min-height:44px;padding:6px 12px}
+
+/* ===== Card-table feel: felt, fanned hand, drag-to-play, deal/reveal ===== */
+.table::before{
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse at 50% 45%,#2c5a45 0%,#1f4434 62%,#173326 100%);
+  border:3px solid #5b4630;
+  box-shadow:inset 0 0 38px #0009,0 3px 6px #1a1916;
+}
+.card{box-shadow:0 1px 1px #0005,0 3px 8px #0004}
+.slot .card{transform:rotate(var(--tilt,0deg))}
+.hand-dock{position:relative}
+.hand{
+  --ov:-30px;
+  overflow:visible;flex-wrap:nowrap;justify-content:center;
+  padding:30px 10px 14px;min-height:calc(clamp(58px,10vw,94px) * 1.4 + 44px);
+  align-items:flex-end;
+}
+.hand .card{
+  --rot:0deg;--ty:0px;--lift:0px;
+  margin-left:var(--ov);flex:0 0 auto;
+  transform-origin:50% 140%;
+  transform:translateY(calc(var(--ty) + var(--lift))) rotate(var(--rot));
+  transition:transform .16s cubic-bezier(.2,.8,.3,1),box-shadow .16s;
+  touch-action:none;
+}
+.hand .card:first-child{margin-left:0}
+.hand .card.ok:hover,.hand .card.ok:focus-visible{--lift:-26px;z-index:20}
+.hand .card.selected{--lift:-34px;z-index:21;box-shadow:0 10px 18px #000a}
+.hand .card.dis{--lift:10px}
+.hand .card.dragging-src{opacity:.2;transition:none}
+.drag-ghost{
+  position:fixed;left:0;top:0;z-index:50;pointer-events:none;margin:0;
+  transform-origin:50% 50%;box-shadow:0 18px 30px #000b;
+  will-change:transform;
+}
+.table.drop-ready::after{
+  content:"여기에 놓아서 내기";position:absolute;inset:14% 10%;display:flex;align-items:center;justify-content:center;
+  border:2px dashed #f0e2c9aa;border-radius:50% / 46%;color:#f0e2c9;font-weight:700;pointer-events:none;
+  background:#f0e2c914;
+}
+.slot .chip{
+  display:inline-block;font-size:11px;color:#f4eee4;background:#0006;border:1px solid #f0e2c955;
+  border-radius:99px;padding:1px 8px;font-variant-numeric:tabular-nums;
+}
+.slot .chip.hit{border-color:#7ee787;color:#c9f5cf}
+.slot .chip.over{border-color:#ff8b8b;color:#ffd1d1}
+@media(prefers-reduced-motion:reduce){.hand .card{transition:none}}
 </style>
 </head>
 <body>
@@ -747,7 +795,7 @@ function afterChange() {
       const a = SK.botPlay(G, G.turn, botLevel);
       SK.playCard(G, G.turn, a.cardId, a.tig);
       afterChange();
-    }, 900);
+    }, 600 + Math.random() * 800);
   }
 }
 function hostNextRound() { if (G && G.phase === 'roundEnd') { SK.startRound(G); afterChange(); } }
@@ -865,25 +913,175 @@ function statusText(v) {
   return '';
 }
 
+/* ---- Card-table feel: fanned hand, drag-to-play, dealing ---- */
+let dealtRound = null, wasMyTurn = false, dragOrigin = null, dragGhost = null;
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function buzz(ms) {
+  try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); } catch {}
+}
+
+function layoutHand() {
+  const hand = $app.querySelector('.hand');
+  if (!hand) return;
+  const cards = Array.from(hand.querySelectorAll('.card'));
+  const n = cards.length;
+  if (!n) return;
+  const w = cards[0].offsetWidth || 62;
+  const avail = hand.clientWidth - 20 - w * .5;
+  const step = n > 1 ? Math.max(14, Math.min(w * .78, (avail - w) / (n - 1))) : 0;
+  hand.style.setProperty('--ov', `${step - w}px`);
+  const mid = (n - 1) / 2;
+  const spread = Math.min(n * 3.6, 28) / Math.max(1, n - 1);
+  cards.forEach((card, i) => {
+    const off = i - mid;
+    card.style.setProperty('--rot', `${(off * spread).toFixed(2)}deg`);
+    card.style.setProperty('--ty', `${(Math.pow(off / Math.max(mid, 1), 2) * 16).toFixed(1)}px`);
+    card.style.zIndex = String(i + 1);
+  });
+}
+window.addEventListener('resize', () => { if (view && mode !== 'home') layoutHand(); });
+
+function playClip(key, delay = 0) {
+  if (!soundEnabled || soundContext?.state !== 'running' || !clips[key]) return;
+  if (!soundBuffers.has(key)) {
+    const packed = atob(clips[key]);
+    const buffer = soundContext.createBuffer(1, packed.length, 11025);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = (packed.charCodeAt(i) - 128) / 128;
+    soundBuffers.set(key, buffer);
+  }
+  const source = soundContext.createBufferSource();
+  source.buffer = soundBuffers.get(key);
+  source.connect(soundContext.destination);
+  source.start(soundContext.currentTime + delay);
+}
+
+function dealHand() {
+  if (document.hidden || reducedMotion()) return;
+  const table = $app.querySelector('.table');
+  const cards = Array.from($app.querySelectorAll('.hand .card'));
+  if (!table || !cards.length || typeof cards[0].animate !== 'function') return;
+  const tr = table.getBoundingClientRect();
+  const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2;
+  cards.forEach((card, i) => {
+    const r = card.getBoundingClientRect();
+    const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+    const rest = getComputedStyle(card).transform;
+    card.animate([
+      { transform: `translate(${dx}px,${dy}px) rotate(${i % 2 ? 14 : -14}deg) scale(.45)`, opacity: 0 },
+      { opacity: 1, offset: .3 },
+      { transform: rest, opacity: 1 }
+    ], { delay: i * 75, duration: 430, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+    if (i < 8) playClip('tap', (i * 75 + 120) / 1000);
+  });
+}
+
+function tryPlay(cardId) {
+  const v = view;
+  if (!v || v.phase !== 'play' || !v.playable.includes(cardId)) return false;
+  const c = v.hand.find((x) => x.id === cardId);
+  if (!c) return false;
+  selectedCard = null;
+  buzz(12);
+  if (c.t === 'tig') { tigPending = c.id; renderGame(); return true; }
+  send({ type: 'play', cardId: c.id });
+  return true;
+}
+
+function clearGhost() {
+  if (dragGhost) { dragGhost.remove(); dragGhost = null; }
+}
+
+function startDrag(e) {
+  if (e.button !== undefined && e.button !== 0) return;
+  const el = e.currentTarget;
+  const id = el.dataset.id;
+  const sx = e.clientX, sy = e.clientY;
+  let ghost = null, home = null, w = 0, h = 0;
+  const inTable = (x, y) => {
+    const t = $app.querySelector('.table');
+    if (!t) return false;
+    const r = t.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+  const place = (x, y, scale = 1.08) => { ghost.style.transform = `translate(${x - w / 2}px,${y - h / 2}px) scale(${scale})`; };
+  const move = (ev) => {
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) return;
+      home = el.getBoundingClientRect();
+      w = el.offsetWidth; h = el.offsetHeight;
+      ghost = el.cloneNode(true);
+      ghost.classList.remove('ok', 'selected', 'dis');
+      ghost.classList.add('drag-ghost');
+      ghost.removeAttribute('data-id');
+      ghost.tabIndex = -1;
+      ghost.style.cssText = `width:${w}px;transform:translate(${home.left}px,${home.top}px)`;
+      document.body.appendChild(ghost);
+      el.classList.add('dragging-src');
+    }
+    place(ev.clientX, ev.clientY);
+    $app.querySelector('.table')?.classList.toggle('drop-ready', inTable(ev.clientX, ev.clientY));
+  };
+  const finish = (ev, cancelled) => {
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', up);
+    document.removeEventListener('pointercancel', cancel);
+    $app.querySelector('.table')?.classList.remove('drop-ready');
+    if (!ghost) return;
+    const stopClick = (c) => { c.stopPropagation(); c.preventDefault(); };
+    window.addEventListener('click', stopClick, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', stopClick, true), 50);
+    const dropped = !cancelled && (inTable(ev.clientX, ev.clientY) || ev.clientY < home.top - 30);
+    if (dropped) {
+      dragOrigin = { id, rect: ghost.getBoundingClientRect() };
+      dragGhost = ghost;
+      setTimeout(clearGhost, 1500);
+      if (!tryPlay(id)) { dragOrigin = null; clearGhost(); el.classList.remove('dragging-src'); }
+      return;
+    }
+    const g = ghost;
+    el.classList.remove('dragging-src');
+    if (typeof g.animate !== 'function' || reducedMotion()) { g.remove(); return; }
+    const back = g.animate([{ transform: g.style.transform }, { transform: `translate(${home.left}px,${home.top}px) scale(1)` }], { duration: 180, easing: 'ease-out', fill: 'forwards' });
+    back.onfinish = () => g.remove();
+  };
+  const up = (ev) => finish(ev, false);
+  const cancel = (ev) => finish(ev, true);
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', cancel);
+}
+
 function animateTrick(v, previous, handPositions) {
   const painted = { round: v.round, phase: v.phase, ids: v.trick.map(({ card }) => card.id) };
   lastPaintedTrick = painted;
-  if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      !previous || previous.round !== v.round) return;
+  if (dragGhost && dragOrigin) { clearGhost(); }
+  if (document.hidden || reducedMotion() ||
+      !previous || previous.round !== v.round) { dragOrigin = null; return; }
+
+  if (previous.phase === 'bid' && v.phase === 'play' && typeof Element.prototype.animate === 'function') {
+    $app.querySelectorAll('.slot .chip').forEach((chip, i) => chip.animate([
+      { transform: 'perspective(300px) rotateX(90deg)', opacity: 0 },
+      { transform: 'perspective(300px) rotateX(0)', opacity: 1 }
+    ], { delay: i * 110, duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+  }
 
   const tableCards = Array.from($app.querySelectorAll('.table .slot .card'));
   const playedById = new Map(v.trick.map((play) => [play.card.id, play]));
   const specialGlow = { pir: '#f3af64', mer: '#f398d9', sk: '#ffe3a4' };
   for (const card of tableCards) {
     if (previous.ids.includes(card.dataset.id) || typeof card.animate !== 'function') continue;
-    const start = handPositions.get(card.dataset.id);
+    const start = dragOrigin?.id === card.dataset.id ? dragOrigin.rect : handPositions.get(card.dataset.id);
+    if (dragOrigin?.id === card.dataset.id) dragOrigin = null;
+    const rest = getComputedStyle(card).transform;
     const end = card.getBoundingClientRect();
     const dx = start ? start.left + start.width / 2 - end.left - end.width / 2 : 0;
     const dy = start ? start.top + start.height / 2 - end.top - end.height / 2 : -18;
     const scale = start && end.width ? Math.min(1.8, start.width / end.width) : .89;
     card.animate([
       { transform: `translate(${dx}px,${dy}px) scale(${scale})`, opacity: start ? 1 : .25 },
-      { transform: 'none', opacity: 1 }
+      { transform: rest, opacity: 1 }
     ], { duration: 280, easing: 'cubic-bezier(.2,.75,.25,1)' });
     const play = playedById.get(card.dataset.id);
     const glow = specialGlow[play.card.t === 'tig' ? play.tig : play.card.t];
@@ -903,7 +1101,7 @@ function animateTrick(v, previous, handPositions) {
     const dx = destination.left + (destination.width - origin.width) / 2 - origin.left;
     const dy = destination.top + (destination.height - origin.height) / 2 - origin.top;
     card.animate([
-      { transform: 'none', opacity: 1 },
+      { transform: getComputedStyle(card).transform, opacity: 1 },
       { transform: `translate(${dx}px,${dy}px) scale(.63)`, opacity: .78, offset: .72 },
       { transform: `translate(${dx}px,${dy}px) scale(.48)`, opacity: 0 }
     ], { delay: 900, duration: 460, easing: 'ease-in-out', fill: 'forwards' });
@@ -936,9 +1134,13 @@ function renderGame() {
     const laid = v.trick.find((play) => play.seat === seat);
     const leading = leadingSeat === seat;
     const active = v.phase === 'play' && v.turn === seat;
-    return `<div class="slot ${leading ? 'win' : ''} ${active ? 'active' : ''}">
+    const tilt = laid ? ([...String(laid.card.id)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 9) - 4 : 0;
+    const showBid = v.phase !== 'bid' && v.bids[seat] != null;
+    const chip = showBid ? `<span class="chip ${v.won[seat] === v.bids[seat] ? 'hit' : v.won[seat] > v.bids[seat] ? 'over' : ''}">예측 ${v.bids[seat]} · 승 ${v.won[seat]}</span>` : '';
+    return `<div class="slot ${leading ? 'win' : ''} ${active ? 'active' : ''}" style="--tilt:${tilt}deg">
       ${laid ? cardHTML(laid.card, '', laid.tig) : '<span class="card-space" aria-hidden="true"></span>'}
       <span>${seat === you ? '나' : esc(player.name)}</span>
+      ${chip}
       ${leading ? '<small>앞서는 카드</small>' : active ? '<small>낼 차례</small>' : ''}
     </div>`;
   }).join('');
@@ -1013,13 +1215,17 @@ function renderGame() {
   }));
   const playButton = document.getElementById('play-card');
   if (playButton) playButton.onclick = () => {
-    const c = v.hand.find((x) => x.id === selectedCard && v.playable.includes(x.id));
-    if (!c) return;
-    selectedCard = null;
-    document.getElementById('play-card').disabled = true;
-    if (c.t === 'tig') { tigPending = c.id; renderGame(); return; }
-    send({ type: 'play', cardId: c.id });
+    if (!selectedCard) return;
+    const id = selectedCard;
+    playButton.disabled = true;
+    tryPlay(id);
   };
+  layoutHand();
+  $app.querySelectorAll('.hand .card.ok').forEach((el) => el.addEventListener('pointerdown', startDrag));
+  if (v.phase === 'bid' && dealtRound !== v.round) { dealtRound = v.round; dealHand(); }
+  const myTurn = v.phase === 'play' && v.turn === v.you;
+  if (myTurn && !wasMyTurn) buzz(25);
+  wasMyTurn = myTurn;
   $app.querySelectorAll('[data-tig]').forEach((b) => (b.onclick = () => {
     const id = tigPending; tigPending = null;
     if (b.dataset.tig !== 'cancel') send({ type: 'play', cardId: id, tig: b.dataset.tig });
