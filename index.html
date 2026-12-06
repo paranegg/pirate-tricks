@@ -233,6 +233,10 @@ td,th{border-color:#605a51}
 }
 .card{box-shadow:0 1px 1px #0005,0 3px 8px #0004}
 .slot .card{transform:rotate(var(--tilt,0deg))}
+/* A card that is no longer winning the trick shrinks back and dims. */
+.table .slot.beaten .card{transform:rotate(var(--tilt,0deg)) scale(.84);filter:brightness(.62) saturate(.75)}
+.slot .impact{position:absolute;left:50%;top:0;width:var(--tc,80px);aspect-ratio:5/7;margin-left:calc(var(--tc,80px) / -2);
+  border:3px solid #ffe3a4;border-radius:12px;pointer-events:none;opacity:0}
 .hand-dock{position:relative}
 .hand{
   --ov:-30px;
@@ -1452,7 +1456,8 @@ function startDrag(e) {
 }
 
 function animateTrick(v, previous, handPositions) {
-  const painted = { round: v.round, phase: v.phase, ids: v.trick.map(({ card }) => card.id) };
+  const painted = { round: v.round, phase: v.phase, ids: v.trick.map(({ card }) => card.id),
+    leaderId: v.trick.length ? v.trick[SK.trickWinner(v.trick)].card.id : null };
   lastPaintedTrick = painted;
   if (dragGhost && dragOrigin) { clearGhost(); }
   if (document.hidden || reducedMotion() ||
@@ -1468,26 +1473,100 @@ function animateTrick(v, previous, handPositions) {
   const tableCards = Array.from($app.querySelectorAll('.table .slot .card'));
   const playedById = new Map(v.trick.map((play) => [play.card.id, play]));
   const specialGlow = { pir: '#f3af64', mer: '#f398d9', sk: '#ffe3a4' };
+  const leaderId = painted.leaderId;
+  const LAND = 360;
+  let impactAt = 0;          // when the newest card hits the table (ms)
+  let motionEnd = 0;         // when every new-card motion has finished (ms)
   for (const card of tableCards) {
     if (previous.ids.includes(card.dataset.id) || typeof card.animate !== 'function') continue;
+    const slot = card.closest('.slot');
+    const play = playedById.get(card.dataset.id);
+    const kind = play.card.t === 'tig' ? play.tig : play.card.t;
+    const tilt = parseFloat(slot.style.getPropertyValue('--tilt')) || 0;
+    const full = `rotate(${tilt}deg)`;
+    const beaten = slot.classList.contains('beaten');
     const start = dragOrigin?.id === card.dataset.id ? dragOrigin.rect : handPositions.get(card.dataset.id);
     if (dragOrigin?.id === card.dataset.id) dragOrigin = null;
-    const rest = getComputedStyle(card).transform;
+    // measure at full size (a beaten card rests smaller)
+    slot.classList.remove('beaten');
     const end = card.getBoundingClientRect();
+    if (beaten) slot.classList.add('beaten');
     const dx = start ? start.left + start.width / 2 - end.left - end.width / 2 : 0;
-    const dy = start ? start.top + start.height / 2 - end.top - end.height / 2 : -18;
-    const scale = start && end.width ? Math.min(1.8, start.width / end.width) : .89;
+    const dy = start ? start.top + start.height / 2 - end.top - end.height / 2 : -40;
+    const scale = start && end.width ? Math.min(1.8, start.width / end.width) : 1.25;
+
+    // timeline: land, then the card's own motion, then shrink if it is already beaten
+    const special = kind === 'sk' ? 820 : kind === 'mer' ? 1150 : kind === 'pir' ? 520 : 0;
+    const motionStart = LAND - (kind === 'sk' ? 120 : 0);
+    impactAt = kind === 'sk' ? motionStart + 330 : LAND - 70;
+    motionEnd = Math.max(motionEnd, LAND, motionStart + special + (beaten ? 440 : 0));
+    // created first = lowest priority: holds full size until it shrinks
+    if (beaten) card.animate([
+      { transform: full, filter: 'none' },
+      { transform: `${full} scale(.84)`, filter: 'brightness(.62) saturate(.75)' }
+    ], { delay: motionStart + special + 120, duration: 320, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
+
+    if (kind === 'mer') card.animate([
+      { transform: full },
+      { transform: `${full} translateY(-4px) rotate(6deg)`, offset: .17 },
+      { transform: `${full} translateY(1px) rotate(-5deg)`, offset: .42 },
+      { transform: `${full} translateY(-3px) rotate(4deg)`, offset: .66 },
+      { transform: `${full} rotate(-2deg)`, offset: .85 },
+      { transform: full }
+    ].map((f) => ({ ...f, transformOrigin: '50% 90%' })), { delay: motionStart, duration: special, easing: 'ease-in-out' });
+    else if (kind === 'pir') card.animate(
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => ({
+        transform: i === 0 || i === 10 ? full : `${full} translate(${(i % 2 ? 1 : -1) * (4 - i * .35)}px,${(i % 3) - 1}px) rotate(${(i % 2 ? -1 : 1) * 2.2}deg)`
+      })), { delay: motionStart, duration: special, easing: 'linear' });
+    else if (kind === 'sk') {
+      card.animate([
+        { transform: full },
+        { transform: `${full} translateY(-34px) scale(1.22) rotate(-10deg)`, offset: .32, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: `${full} translateY(2px) scale(.9) rotate(1deg)`, offset: .42 },
+        { transform: `${full} scale(1.04)`, offset: .55 },
+        { transform: `${full} scale(.98)`, offset: .7 },
+        { transform: full }
+      ], { delay: motionStart, duration: special, easing: 'ease-out' });
+      const ring = document.createElement('span');
+      ring.className = 'impact';
+      slot.appendChild(ring);
+      ring.animate([
+        { transform: 'scale(.9)', opacity: .95 },
+        { transform: 'scale(1.9)', opacity: 0 }
+      ], { delay: impactAt, duration: 520, easing: 'ease-out' }).finished.then(() => ring.remove(), () => ring.remove());
+      slot.closest('.table').animate([
+        { transform: 'none' }, { transform: 'translate(3px,2px)' }, { transform: 'translate(-3px,-1px)' },
+        { transform: 'translate(2px,-2px)' }, { transform: 'translate(-1px,1px)' }, { transform: 'none' }
+      ], { delay: impactAt, duration: 260, easing: 'linear' });
+    }
+
+    // the throw: fly in, overshoot, and smack down onto the felt
     card.animate([
-      { transform: `translate(${dx}px,${dy}px) scale(${scale})`, opacity: start ? 1 : .25 },
-      { transform: rest, opacity: 1 }
-    ], { duration: 280, easing: 'cubic-bezier(.2,.75,.25,1)' });
-    const play = playedById.get(card.dataset.id);
-    const glow = specialGlow[play.card.t === 'tig' ? play.tig : play.card.t];
+      { transform: `translate(${dx}px,${dy}px) scale(${scale})`, opacity: start ? 1 : .25, filter: 'none' },
+      { transform: `${full} scale(1.1)`, opacity: 1, filter: 'none', offset: .68 },
+      { transform: `${full} scale(.95)`, filter: 'none', offset: .84 },
+      { transform: full, filter: 'none' }
+    ], { duration: LAND, easing: 'cubic-bezier(.3,.6,.4,1)' });
+    const glow = specialGlow[kind];
     if (glow) card.animate([
-      { filter: 'brightness(1)', outline: '0 solid transparent', outlineOffset: '0px' },
-      { filter: 'brightness(1.13)', outline: `2px solid ${glow}`, outlineOffset: '3px', offset: .42 },
-      { filter: 'brightness(1)', outline: '0 solid transparent', outlineOffset: '5px' }
-    ], { delay: 170, duration: 490, easing: 'ease-out' });
+      { outline: '0 solid transparent', outlineOffset: '0px' },
+      { outline: `2px solid ${glow}`, outlineOffset: '3px', offset: .42 },
+      { outline: '0 solid transparent', outlineOffset: '5px' }
+    ], { delay: impactAt, duration: 520, easing: 'ease-out' });
+  }
+
+  // the card that was winning got topped: it shrinks back when the new one lands
+  if (previous.leaderId && leaderId && previous.leaderId !== leaderId) {
+    const old = tableCards.find((c) => c.dataset.id === previous.leaderId);
+    const slot = old?.closest('.slot');
+    if (old && slot?.classList.contains('beaten') && typeof old.animate === 'function') {
+      const tilt = parseFloat(slot.style.getPropertyValue('--tilt')) || 0;
+      old.animate([
+        { transform: `rotate(${tilt}deg)`, filter: 'none' },
+        { transform: `rotate(${tilt}deg) scale(.78)`, filter: 'brightness(.55) saturate(.7)', offset: .45 },
+        { transform: `rotate(${tilt}deg) scale(.84)`, filter: 'brightness(.62) saturate(.75)' }
+      ], { delay: impactAt, duration: 380, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
+    }
   }
 
   if (v.phase !== 'trickEnd' || previous.phase === 'trickEnd') return;
@@ -1502,7 +1581,7 @@ function animateTrick(v, previous, handPositions) {
       { transform: getComputedStyle(card).transform, opacity: 1 },
       { transform: `translate(${dx}px,${dy}px) scale(.63)`, opacity: .78, offset: .72 },
       { transform: `translate(${dx}px,${dy}px) scale(.48)`, opacity: 0 }
-    ], { delay: 900, duration: 460, easing: 'ease-in-out', fill: 'forwards' });
+    ], { delay: Math.max(900, motionEnd + 250), duration: 460, easing: 'ease-in-out', fill: 'forwards' });
   }
 }
 
@@ -1538,7 +1617,7 @@ function renderGame() {
     const chip = showBid ? `<span class="chip ${v.won[seat] === v.bids[seat] ? 'hit' : v.won[seat] > v.bids[seat] ? 'over' : ''}">예측 ${v.bids[seat]} · 승 ${v.won[seat]}</span>` : '';
     const k = (seat - you + v.n) % v.n, th = 2 * Math.PI * k / v.n;
     const sx = (50 - 38 * Math.sin(th)).toFixed(1), sy = (50 + 40 * Math.cos(th)).toFixed(1);
-    return `<div class="slot ${leading ? 'win' : ''} ${active ? 'active' : ''}" style="--tilt:${tilt}deg;left:${sx}%;--sy:${sy}%">
+    return `<div class="slot ${leading ? 'win' : ''} ${laid && !leading ? 'beaten' : ''} ${active ? 'active' : ''}" style="--tilt:${tilt}deg;left:${sx}%;--sy:${sy}%">
       ${laid ? cardHTML(laid.card, '', laid.tig) : '<span class="card-space" aria-hidden="true"></span>'}
       <span>${seat === you ? '나' : esc(player.name)}</span>
       ${chip}
