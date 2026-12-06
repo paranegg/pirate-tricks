@@ -1307,12 +1307,35 @@ function fitTable() {
   const table = $app.querySelector('.table.ring');
   if (!table) return;
   table.style.removeProperty('--th');
-  if (!matchMedia('(orientation: landscape) and (min-width: 700px)').matches) return;
+  if (!matchMedia('(orientation: landscape) and (min-width: 700px)').matches) { fitSeatCards(table); return; }
   const screenH = window.visualViewport?.height || innerHeight;
   const slack = screenH - $app.offsetHeight;
   const maxByWidth = table.parentElement.clientWidth / 1.5;
   const th = Math.round(Math.max(240, Math.min(table.offsetHeight + slack, 680, maxByWidth)));
   table.style.setProperty('--th', th + 'px');
+  fitSeatCards(table);
+}
+// Shrink seat cards until no seat's card/name/chip overlaps a neighbour's.
+function fitSeatCards(table) {
+  table.style.removeProperty('--tc');
+  const sample = table.querySelector('.slot .card, .slot .card-space');
+  if (!sample) return;
+  const W = table.offsetWidth, H = table.offsetHeight;
+  const seats = [...table.querySelectorAll('.slot')].map((el) => ({
+    x: parseFloat(el.style.left) / 100 * W,
+    y: parseFloat(el.style.getPropertyValue('--sy')) / 100 * H,
+    labels: el.offsetHeight - sample.offsetHeight,
+  }));
+  let tc = sample.offsetWidth;
+  const start = tc;
+  for (let i = 0; i < seats.length; i++) for (let j = i + 1; j < seats.length; j++) {
+    const a = seats[i], b = seats[j];
+    if (Math.abs(a.x - b.x) >= Math.max(tc, 80) + 6) continue;   // side by side, no clash
+    const room = Math.abs(a.y - b.y) - Math.max(a.labels, b.labels) - 8;
+    tc = Math.min(tc, room / 1.4);
+  }
+  tc = Math.max(34, Math.floor(tc));
+  if (tc < start) table.style.setProperty('--tc', tc + 'px');
 }
 window.addEventListener('resize', () => { if (view && mode !== 'home') { fitTable(); layoutHand(); } });
 window.visualViewport?.addEventListener('resize', () => { if (view && mode !== 'home') fitTable(); });
