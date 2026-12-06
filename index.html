@@ -82,7 +82,8 @@ details summary{cursor:pointer;color:#8aa4b3;font-size:13px;margin:6px 0}
 :root{color-scheme:dark}
 html,body{background:#242321;color:#f4eee4}
 body{min-height:100%;background:#242321}
-.wrap{max-width:1240px;padding:clamp(12px,3vw,32px)}
+.wrap{max-width:1240px;padding:clamp(12px,3vw,32px);
+  padding-top:max(clamp(12px,3vw,32px),env(safe-area-inset-top));padding-bottom:max(clamp(12px,3vw,32px),env(safe-area-inset-bottom))}
 .panel,.modal>div{background:#302e2a;border-color:#59544c}
 input,.plist li,.bids button{background:#252420;border-color:#746d61}
 .btn,.bids button.sel{background:#f0e2c9;color:#241f18;border-color:#f0e2c9;min-height:44px}
@@ -191,7 +192,7 @@ td,th{border-color:#605a51}
 
 /* Keep the hand and bid controls in the visible landscape play area. */
 @media (orientation:landscape) and (min-width:700px) and (max-height:1050px){
-  .wrap:has(.game-deck){padding:10px clamp(12px,2vw,24px)}
+  .wrap:has(.game-deck){padding:max(10px,env(safe-area-inset-top)) max(clamp(12px,2vw,24px),env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(clamp(12px,2vw,24px),env(safe-area-inset-left))}
   .game-deck{padding:10px}
   .game-deck.bidding .game-layout{grid-template-columns:minmax(0,1fr)}
   .game-deck.bidding .pills{display:none}
@@ -342,7 +343,9 @@ body:has(.title-screen){background:#050f22}
 .table.ring[data-n="5"],.table.ring[data-n="6"]{--tc:min(clamp(50px,11vw,88px),12.5dvh)}
 .table.ring[data-n="7"],.table.ring[data-n="8"]{--tc:min(clamp(40px,8.4vw,76px),10.5dvh)}
 .table.ring::before{border-radius:50%}
-.table.ring .slot{position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:34%;min-height:0;height:auto;gap:3px}
+.table.ring .slot{position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:34%;min-height:0;height:auto;gap:3px;
+  /* keep the whole seat (card + name + chip) inside the table */
+  --half:calc((var(--tc) * 1.4 + 64px) / 2);top:clamp(var(--half),var(--sy),calc(100% - var(--half)))}
 .table.ring .slot .card,.table.ring .slot .card-space{width:var(--tc);height:auto;aspect-ratio:5/7}
 .table.ring .slot>span:not(.chip):not(.card-space){max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .table.ring .slot .chip{overflow:visible;max-width:none;white-space:nowrap;font-size:11px}
@@ -1298,7 +1301,21 @@ function layoutHand() {
     card.style.zIndex = String(i + 1);
   });
 }
-window.addEventListener('resize', () => { if (view && mode !== 'home') layoutHand(); });
+// In landscape, size the table so the whole game fills the real screen height
+// (status bar, home indicator and browser bars vary, so measure instead of guessing).
+function fitTable() {
+  const table = $app.querySelector('.table.ring');
+  if (!table) return;
+  table.style.removeProperty('--th');
+  if (!matchMedia('(orientation: landscape) and (min-width: 700px)').matches) return;
+  const screenH = window.visualViewport?.height || innerHeight;
+  const slack = screenH - $app.offsetHeight;
+  const maxByWidth = table.parentElement.clientWidth / 1.5;
+  const th = Math.round(Math.max(240, Math.min(table.offsetHeight + slack, 680, maxByWidth)));
+  table.style.setProperty('--th', th + 'px');
+}
+window.addEventListener('resize', () => { if (view && mode !== 'home') { fitTable(); layoutHand(); } });
+window.visualViewport?.addEventListener('resize', () => { if (view && mode !== 'home') fitTable(); });
 
 function playClip(key, delay = 0) {
   if (!soundPreferences.effects || soundContext?.state !== 'running' || !clips[key]) return;
@@ -1497,8 +1514,8 @@ function renderGame() {
     const showBid = v.phase !== 'bid' && v.bids[seat] != null;
     const chip = showBid ? `<span class="chip ${v.won[seat] === v.bids[seat] ? 'hit' : v.won[seat] > v.bids[seat] ? 'over' : ''}">예측 ${v.bids[seat]} · 승 ${v.won[seat]}</span>` : '';
     const k = (seat - you + v.n) % v.n, th = 2 * Math.PI * k / v.n;
-    const sx = (50 - 38 * Math.sin(th)).toFixed(1), sy = (50 + 32 * Math.cos(th)).toFixed(1);
-    return `<div class="slot ${leading ? 'win' : ''} ${active ? 'active' : ''}" style="--tilt:${tilt}deg;left:${sx}%;top:${sy}%">
+    const sx = (50 - 38 * Math.sin(th)).toFixed(1), sy = (50 + 40 * Math.cos(th)).toFixed(1);
+    return `<div class="slot ${leading ? 'win' : ''} ${active ? 'active' : ''}" style="--tilt:${tilt}deg;left:${sx}%;--sy:${sy}%">
       ${laid ? cardHTML(laid.card, '', laid.tig) : '<span class="card-space" aria-hidden="true"></span>'}
       <span>${seat === you ? '나' : esc(player.name)}</span>
       ${chip}
@@ -1562,6 +1579,7 @@ function renderGame() {
   </div>
   <div class="muted">${esc(notice)}</div>
   ${over}${tig}`;
+  fitTable();
   animateTrick(v, previousTrick, handPositions);
 
   $app.querySelectorAll('[data-bid]').forEach((b) => (b.onclick = () => { bidSel = +b.dataset.bid; send({ type: 'bid', v: bidSel }); bidSel = null; }));
