@@ -863,7 +863,7 @@ function renderHome() {
         <button class="btn ts-primary" id="mk">⚓ 새 게임 시작 <small>(방장)</small></button>
         <div class="ts-or"><span>또는 코드로 합류</span></div>
         <div class="row">
-          <input id="code" class="grow" inputmode="numeric" maxlength="8" placeholder="8자리 코드" value="${esc(room)}">
+          <input id="code" class="grow" inputmode="numeric" maxlength="8" placeholder="8자리 코드" value="${esc(room || (notice ? lastJoinCode : ''))}">
           <button class="btn sec" id="jn">입장</button>
         </div>
         <div class="ts-msg" id="hmsg" role="status">${esc(notice)}</div>
@@ -903,15 +903,66 @@ function rememberRoom(state) {
   try { sessionStorage.setItem(ACTIVE_ROOM, JSON.stringify(state)); } catch {}
 }
 
+/* ---------------- Network (ICE / TURN) ----------------
+   Phones on LTE/5G sit behind carrier NAT, so a direct WebRTC link to a host
+   on another network often fails. A TURN relay fixes that. PeerJS's built-in
+   public TURN (turn.peerjs.com) no longer resolves, so we bring our own.
+   TURN_CREDENTIALS_URL must return a JSON array of RTCIceServer objects
+   (Metered: https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>).
+   ?turn=<url> overrides it for testing. */
+const TURN_CREDENTIALS_URL = '';
+const STUN_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+let turnServersPromise = null;
+function turnSource() {
+  return new URLSearchParams(location.search).get('turn') || TURN_CREDENTIALS_URL;
+}
+function hasTurn() { return !!turnSource(); }
+function loadTurnServers() {
+  const url = turnSource();
+  if (!url) return Promise.resolve([]);
+  if (!turnServersPromise) {
+    turnServersPromise = (async () => {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 5000);
+      try {
+        const res = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const list = await res.json();
+        const servers = (Array.isArray(list) ? list : list.iceServers || [])
+          .filter((s) => s && s.urls && String(s.urls).includes('turn'));
+        if (!servers.length) throw new Error('empty');
+        return servers;
+      } finally { clearTimeout(t); }
+    })().catch((e) => { console.warn('TURN 정보를 받지 못했습니다', e); turnServersPromise = null; return []; });
+  }
+  return turnServersPromise;
+}
+async function peerOptions() {
+  const turn = await loadTurnServers();
+  const opts = { config: { iceServers: [...STUN_SERVERS, ...turn], sdpSemantics: 'unified-plan' } };
+  // ?peer=127.0.0.1:9000 → local PeerServer (path /myapp) for offline testing
+  const local = new URLSearchParams(location.search).get('peer');
+  if (local) {
+    const [host, port] = local.split(':');
+    Object.assign(opts, { host, port: Number(port) || 9000, path: '/myapp', secure: false });
+  }
+  return opts;
+}
+if (hasTurn()) loadTurnServers();
+
 function peerRoomId(code) {
   return (code.length === 4 ? 'skullking-' : 'pirate-tricks-') + code;
 }
 
-function startHost(saved = null) {
+async function startHost(saved = null) {
   setHmsg('방을 만드는 중...');
   clearTimeout(retryTimer);
   roomCode = saved?.code || String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000000).padStart(8, '0');
-  peer = new Peer(peerRoomId(roomCode));
+  const opts = await peerOptions();
+  peer = new Peer(peerRoomId(roomCode), opts);
   peer.on('error', (e) => {
     if (e.type === 'unavailable-id') {
       peer.destroy();
@@ -921,7 +972,7 @@ function startHost(saved = null) {
       return;
     }
     if (mode === 'host') return;
-    notice = '연결 오류: ' + e.type; mode = 'home'; renderHome();
+    notice = peerErrorText(e, 'host'); mode = 'home'; renderHome();
   });
   peer.on('open', () => {
     mode = 'host';
@@ -1058,23 +1109,44 @@ function hostRestart() {
 }
 
 /* ---------------- Client ---------------- */
-function startClient(code, restoring = false, attempt = 0, token = null) {
+let lastJoinCode = '';
+function peerErrorText(e, role) {
+  const type = e && e.type;
+  if (type === 'peer-unavailable') return '해당 코드의 방을 찾을 수 없습니다. 코드가 맞는지, 방장이 아직 방 화면에 있는지 확인해 주세요.';
+  if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed')
+    return '접속 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+  if (type === 'browser-incompatible') return '이 브라우저는 온라인 대전을 지원하지 않습니다. 최신 크롬이나 사파리로 열어 주세요.';
+  if (type === 'webrtc' || type === 'negotiation-failed') return p2pFailText();
+  return (role === 'host' ? '방을 만들지 못했습니다' : '연결 오류') + ' (' + (type || '알 수 없음') + ')';
+}
+function p2pFailText() {
+  return '방장 기기까지 연결 통로를 만들지 못했습니다. 서로 다른 네트워크(LTE와 와이파이 등)에서는 중계 연결이 필요한데'
+    + (hasTurn() ? ' 중계 서버도 응답하지 않았습니다.' : ' 아직 중계 서버가 설정되어 있지 않습니다.')
+    + ' 같은 와이파이에서 다시 시도해 보세요.';
+}
+async function startClient(code, restoring = false, attempt = 0, token = null) {
   clearTimeout(retryTimer);
-  setHmsg(restoring ? '이전 방에 다시 연결하는 중…' : '접속 중...');
+  setHmsg(restoring ? '이전 방에 다시 연결하는 중…' : attempt ? '연결이 안 돼서 한 번 더 시도하는 중…' : '접속 중...');
   roomCode = code;
-  const current = new Peer();
+  lastJoinCode = code;
+  const opts = await peerOptions();
+  if (peer && !peer.destroyed && mode !== 'host') { try { peer.destroy(); } catch {} }
+  const current = new Peer(opts);
   peer = current;
   let stopped = false;
+  let stage = 'server';            // server → host → joined
   const fail = (message, retry = true) => {
     if (stopped || peer !== current) return;
     stopped = true;
     clearTimeout(timeout);
     current.destroy();
     hostConn = null;
-    if (retry && (restoring || mode === 'client') && attempt < 6) {
-      notice = '방장에게 다시 연결하는 중…';
+    const joinedBefore = restoring || mode === 'client';
+    const limit = joinedBefore ? 6 : 1;   // first join: one automatic retry
+    if (retry && attempt < limit) {
+      notice = joinedBefore ? '방장에게 다시 연결하는 중…' : '연결이 안 돼서 한 번 더 시도하는 중…';
       if (mode === 'client') render(); else setHmsg(notice);
-      retryTimer = setTimeout(() => startClient(code, true, attempt + 1, token), Math.min(1500 * (attempt + 1), 7000));
+      retryTimer = setTimeout(() => startClient(code, joinedBefore, attempt + 1, token), Math.min(1500 * (attempt + 1), 7000));
       return;
     }
     rememberRoom(null);
@@ -1084,12 +1156,21 @@ function startClient(code, restoring = false, attempt = 0, token = null) {
     mode = 'home';
     renderHome();
   };
-  const timeout = setTimeout(() => fail('방장에게 연결하지 못했습니다. 방 코드로 다시 입장해 주세요.'), 12000);
-  current.on('error', (e) => fail(e.type === 'peer-unavailable' ? '해당 코드의 방을 찾을 수 없습니다' : '연결 오류: ' + e.type));
+  const stageFail = () => {
+    if (stage === 'server') return '접속 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    if (stage === 'host') return p2pFailText();
+    return '방장에게 연결하지 못했습니다. 방 코드로 다시 입장해 주세요.';
+  };
+  const timeout = setTimeout(() => fail(stageFail()), 15000);
+  current.on('error', (e) => {
+    if (e.type === 'peer-unavailable') { fail(peerErrorText(e), restoring); return; }
+    fail(stage === 'host' && !['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type) ? p2pFailText() : peerErrorText(e));
+  });
   current.on('open', () => {
+    stage = 'host';
     const conn = current.connect(peerRoomId(code), { reliable: true });
     hostConn = conn;
-    conn.on('open', () => conn.send({ type: 'join', name: myName, token }));
+    conn.on('open', () => { stage = 'joined'; conn.send({ type: 'join', name: myName, token }); });
     conn.on('data', (m) => {
       if (stopped) return;
       if (m.type === 'err') { fail(m.msg, restoring && m.msg.startsWith('이미 게임이')); return; }
@@ -1107,8 +1188,9 @@ function startClient(code, restoring = false, attempt = 0, token = null) {
       notice = '';
       render();
     });
-    conn.on('close', () => fail('방장과의 연결이 끊겼습니다'));
-    conn.on('error', () => fail('방장과의 연결이 끊겼습니다'));
+    const lost = () => fail(stage === 'joined' ? '방장과의 연결이 끊겼습니다' : p2pFailText());
+    conn.on('close', lost);
+    conn.on('error', lost);
   });
 }
 function send(m) {
