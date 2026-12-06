@@ -83,7 +83,7 @@ details summary{cursor:pointer;color:#8aa4b3;font-size:13px;margin:6px 0}
 html,body{background:#242321;color:#f4eee4}
 body{min-height:100%;background:#242321}
 .wrap{max-width:1240px;padding:clamp(12px,3vw,32px);
-  padding-top:max(clamp(12px,3vw,32px),env(safe-area-inset-top));padding-bottom:max(clamp(12px,3vw,32px),env(safe-area-inset-bottom))}
+  padding-top:max(clamp(12px,3vw,32px),calc(env(safe-area-inset-top) + 16px));padding-bottom:max(clamp(12px,3vw,32px),env(safe-area-inset-bottom))}
 .panel,.modal>div{background:#302e2a;border-color:#59544c}
 input,.plist li,.bids button{background:#252420;border-color:#746d61}
 .btn,.bids button.sel{background:#f0e2c9;color:#241f18;border-color:#f0e2c9;min-height:44px}
@@ -192,7 +192,7 @@ td,th{border-color:#605a51}
 
 /* Keep the hand and bid controls in the visible landscape play area. */
 @media (orientation:landscape) and (min-width:700px) and (max-height:1050px){
-  .wrap:has(.game-deck){padding:max(10px,env(safe-area-inset-top)) max(clamp(12px,2vw,24px),env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(clamp(12px,2vw,24px),env(safe-area-inset-left))}
+  .wrap:has(.game-deck){padding:max(10px,calc(env(safe-area-inset-top) + 16px)) max(clamp(12px,2vw,24px),env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(clamp(12px,2vw,24px),env(safe-area-inset-left))}
   .game-deck{padding:10px}
   .game-deck.bidding .game-layout{grid-template-columns:minmax(0,1fr)}
   .game-deck.bidding .pills{display:none}
