@@ -907,22 +907,34 @@ function rememberRoom(state) {
    Phones on LTE/5G sit behind carrier NAT, so a direct WebRTC link to a host
    on another network often fails. A TURN relay fixes that. PeerJS's built-in
    public TURN (turn.peerjs.com) no longer resolves, so we bring our own.
-   TURN_CREDENTIALS_URL must return a JSON array of RTCIceServer objects
-   (Metered: https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>).
-   ?turn=<url> overrides it for testing. */
+   TURN_SERVERS is the relay we use (Metered free plan). Alternatively
+   TURN_CREDENTIALS_URL can return a JSON array of RTCIceServer objects
+   (Metered: https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>);
+   it wins over TURN_SERVERS when set. ?turn=<url> overrides both for testing. */
 const TURN_CREDENTIALS_URL = '';
+const TURN_SERVERS = [{
+  urls: [
+    'turn:global.relay.metered.ca:80',
+    'turn:global.relay.metered.ca:80?transport=tcp',
+    'turn:global.relay.metered.ca:443',
+    'turns:global.relay.metered.ca:443?transport=tcp',
+  ],
+  username: 'ca48fe25100d69ff2c575841',
+  credential: 'sJLMCiNfVzAgggie',
+}];
 const STUN_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'stun:stun.relay.metered.ca:80' },
 ];
 let turnServersPromise = null;
 function turnSource() {
   return new URLSearchParams(location.search).get('turn') || TURN_CREDENTIALS_URL;
 }
-function hasTurn() { return !!turnSource(); }
+function hasTurn() { return !!turnSource() || TURN_SERVERS.length > 0; }
 function loadTurnServers() {
   const url = turnSource();
-  if (!url) return Promise.resolve([]);
+  if (!url) return Promise.resolve(TURN_SERVERS);
   if (!turnServersPromise) {
     turnServersPromise = (async () => {
       const ctl = new AbortController();
@@ -936,7 +948,7 @@ function loadTurnServers() {
         if (!servers.length) throw new Error('empty');
         return servers;
       } finally { clearTimeout(t); }
-    })().catch((e) => { console.warn('TURN 정보를 받지 못했습니다', e); turnServersPromise = null; return []; });
+    })().catch((e) => { console.warn('TURN 정보를 받지 못했습니다', e); turnServersPromise = null; return TURN_SERVERS; });
   }
   return turnServersPromise;
 }
@@ -951,7 +963,7 @@ async function peerOptions() {
   }
   return opts;
 }
-if (hasTurn()) loadTurnServers();
+if (turnSource()) loadTurnServers();
 
 function peerRoomId(code) {
   return (code.length === 4 ? 'skullking-' : 'pirate-tricks-') + code;
