@@ -245,16 +245,18 @@ td,th{border-color:#605a51}
   align-items:flex-end;
 }
 .hand .card{
-  --rot:0deg;--ty:0px;--lift:0px;
+  --rot:0deg;--ty:0px;--lift:0px;--sc:1;--z:1;
   margin-left:var(--ov);flex:0 0 auto;
-  transform-origin:50% 140%;
-  transform:translateY(calc(var(--ty) + var(--lift))) rotate(var(--rot));
+  z-index:var(--z);
+  transform-origin:50% 100%;
+  transform:translateY(calc(var(--ty) + var(--lift))) rotate(var(--rot)) scale(var(--sc));
   transition:transform .16s cubic-bezier(.2,.8,.3,1),box-shadow .16s;
   touch-action:none;
 }
 .hand .card:first-child{margin-left:0}
-.hand .card.ok:hover,.hand .card.ok:focus-visible{--lift:-26px;z-index:20}
-.hand .card.selected{--lift:-34px;z-index:21;box-shadow:0 10px 18px #000a}
+@media(hover:hover){.hand .card.ok:hover{--lift:-26px;--sc:1.06;z-index:20}}
+.hand .card.ok:focus-visible{--lift:-26px;--sc:1.06;z-index:20}
+.hand .card.selected{--lift:-30px;--sc:1.12;z-index:30;box-shadow:0 12px 24px #000c}
 .hand .card.dis{--lift:10px}
 .hand .card.dragging-src{opacity:.2;transition:none}
 .drag-ghost{
@@ -385,6 +387,41 @@ body:has(.title-screen){background:#050f22}
 #audio-settings output{float:right}
 #audio-settings input[type=range]{width:100%;margin:6px 0;min-height:26px}
 #audio-settings button{display:block;margin-left:auto}
+
+/* ===== Mobile compact scale & selected card focus zoom ===== */
+@media(max-width:600px){
+  .wrap:has(.game-deck){padding-inline:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .game-deck{padding:6px 4px 10px;border-radius:12px}
+  .game-deck .hand-dock{padding-top:4px;gap:6px}
+  .top{gap:4px 6px;padding-bottom:6px}
+  .top .btn{min-height:36px;padding:4px 9px;font-size:12px}
+  .table.ring{
+    --th:clamp(260px,calc(100dvh - 300px),440px);
+    --tc:min(clamp(44px,12vw,56px),12dvh);
+  }
+  .table.ring[data-n="5"],.table.ring[data-n="6"]{--tc:min(clamp(38px,10.5vw,48px),10.5dvh)}
+  .table.ring[data-n="7"],.table.ring[data-n="8"]{--tc:min(clamp(34px,8.8vw,42px),9dvh)}
+  .table.ring .slot{gap:2px;font-size:11px;--half:calc((var(--tc) * 1.4 + 48px) / 2)}
+  .table.ring .slot>span:not(.chip):not(.card-space){max-width:76px}
+  .table.ring .slot .chip{font-size:10px;padding:1px 6px}
+  .table.ring .slot small{font-size:9px}
+  .table.ring .slot .card .n{font-size:clamp(11px,3vw,14px);padding:1px 3px}
+  .table.ring .slot .card .lb{font-size:8px}
+  .table.ring .msg{font-size:12px;width:min(46%,200px)}
+  .hand{
+    padding:26px 4px 8px;
+    min-height:calc(clamp(48px,13.5vw,56px) * 1.4 + 34px);
+  }
+  .hand .card{width:clamp(48px,13.5vw,56px)}
+  .hand .card .n{font-size:clamp(13px,3.6vw,16px);padding:1px 3px}
+  .hand .card .lb{font-size:9px}
+  .hand .card.selected{
+    --lift:-22px;--sc:1.22;
+    transform:translateY(calc(var(--ty) + var(--lift))) rotate(0deg) scale(var(--sc));
+  }
+  .hand-dock #play-card{min-height:40px;padding:6px 26px}
+  .bids button{width:40px;height:40px;font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -1293,16 +1330,18 @@ function layoutHand() {
   const n = cards.length;
   if (!n) return;
   const w = cards[0].offsetWidth || 62;
-  const avail = hand.clientWidth - 20 - w * .5;
-  const step = n > 1 ? Math.max(14, Math.min(w * .78, (avail - w) / (n - 1))) : 0;
+  const compact = hand.clientWidth <= 560;
+  const avail = hand.clientWidth - (compact ? 12 : 20 + w * .5);
+  const step = n > 1 ? Math.max(compact ? 18 : 14, Math.min(w * (compact ? .86 : .78), (avail - w) / (n - 1))) : 0;
   hand.style.setProperty('--ov', `${step - w}px`);
   const mid = (n - 1) / 2;
-  const spread = Math.min(n * 3.6, 28) / Math.max(1, n - 1);
+  const spread = Math.min(n * (compact ? 2.2 : 3.6), compact ? 16 : 28) / Math.max(1, n - 1);
+  const arch = compact ? 9 : 16;
   cards.forEach((card, i) => {
     const off = i - mid;
     card.style.setProperty('--rot', `${(off * spread).toFixed(2)}deg`);
-    card.style.setProperty('--ty', `${(Math.pow(off / Math.max(mid, 1), 2) * 16).toFixed(1)}px`);
-    card.style.zIndex = String(i + 1);
+    card.style.setProperty('--ty', `${(Math.pow(off / Math.max(mid, 1), 2) * arch).toFixed(1)}px`);
+    card.style.setProperty('--z', String(i + 1));
   });
 }
 // In landscape, size the table so the whole game fills the real screen height
